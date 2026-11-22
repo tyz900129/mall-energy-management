@@ -33,6 +33,14 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC'
 .table-card { background: #fff; padding: 16px; border-radius: 4px; }
 .text-muted { color: #909399; }
 
+/* el-table 溢出提示框默认不限宽度，长文本会从屏幕左侧铺到右侧；统一限制为浮动卡片并自动换行 */
+.el-popper[role='tooltip'] {
+  max-width: min(520px, calc(100vw - 32px));
+  white-space: normal;
+  line-height: 1.6;
+  word-break: break-word;
+}
+
 @media (max-width: 768px) {
   html, body, #app { width: 100%; overflow-x: hidden; }
   /* iOS Safari zooms the viewport when a focused form control renders below 16px. */
