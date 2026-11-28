@@ -196,6 +196,18 @@ public class RequestPermissionResolver {
             return Rule.of("workflow.view");
         }
         if (path.startsWith("/api/v1/verification")) return read ? Rule.of("verification.view") : Rule.of("verification.execute");
+        // 商户用电设备：导入导出单独权限；联系人维护允许责任商管（Service 内再做数据范围校验）
+        if (path.startsWith("/api/v1/merchant-power/")) {
+            if (path.matches("/api/v1/merchant-power/stalls/[^/]+/(check-form|checks|photos)")
+                    || path.startsWith("/api/v1/merchant-power/checks/")) {
+                return Rule.of("merchant.power.check");
+            }
+            if (path.endsWith("/export") || path.endsWith("/import") || path.endsWith("/import-template"))
+                return Rule.of("merchant.power.import");
+            if (path.contains("/merchants/") && path.endsWith("/contact"))
+                return Rule.of("merchant.power.contact.manage", "merchant.power.manage");
+            return read ? Rule.of("merchant.power.view") : Rule.of("merchant.power.manage");
+        }
         if (path.startsWith("/api/v1/merchants/code/") || path.endsWith("/code-preview")) return Rule.of("merchant.query");
         if (path.startsWith("/api/v1/merchants")) return read ? Rule.of("merchant.view") : Rule.of("merchant.manage");
         if (path.matches("/api/v1/stalls/[^/]+/engineering.*")) return read ? Rule.of("stall.engineering.view") : Rule.of("stall.engineering.manage");

@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.wanyuecity.energy.core.BizException;
 import com.wanyuecity.energy.merchant.entity.Merchant;
+import com.wanyuecity.energy.merchantpower.service.MerchantPowerDeviceService;
 import com.wanyuecity.energy.merchant.mapper.MerchantMapper;
 import com.wanyuecity.energy.stall.entity.Stall;
 import com.wanyuecity.energy.stall.mapper.StallMapper;
@@ -31,6 +32,7 @@ public class StallService {
     private final BusinessDictionaryService dictionaryService;
     private final StallNameResolver stallNameResolver;
     private final JdbcTemplate jdbc;
+    private final MerchantPowerDeviceService merchantPowerDeviceService;
 
     public Page<StallView> list(String keyword, String status,
                                  String floorCode, String businessType,
@@ -99,8 +101,12 @@ public class StallService {
         if (req.getCurrentMerchantId() != null) {
             requireActiveMerchant(req.getCurrentMerchantId());
         }
+        Long previousMerchantId = s.getCurrentMerchantId();
         applyRequest(s, req);
         stallMapper.updateById(s);
+        if (previousMerchantId != null && !previousMerchantId.equals(s.getCurrentMerchantId())) {
+            merchantPowerDeviceService.archiveByMerchantAndStall(previousMerchantId, id, "铺位更换商户");
+        }
         // 编码或基础资料修改后也重新读取设备所属账户，避免列表继续显示旧名称。
         stallNameResolver.refresh(id);
         s = stallMapper.selectById(id);
@@ -115,6 +121,9 @@ public class StallService {
     public void softDelete(Long id) {
         Stall s = stallMapper.selectById(id);
         if (s == null) throw BizException.notFound("Stall not found");
+        if (s.getCurrentMerchantId() != null) {
+            merchantPowerDeviceService.archiveByMerchantAndStall(s.getCurrentMerchantId(), id, "铺位撤柜");
+        }
         s.setStatus("DECOMMISSIONED");
         s.setCurrentMerchantId(null);
         stallMapper.updateById(s);
@@ -141,10 +150,14 @@ public class StallService {
         if ("DECOMMISSIONED".equals(s.getStatus())) {
             throw BizException.badRequest("stall is decommissioned");
         }
+        Long previousMerchantId = s.getCurrentMerchantId();
         s.setCurrentMerchantId(merchantId);
         // Auto-derive status: if a merchant is set, mark OCCUPIED; if null, AVAILABLE.
         s.setStatus(merchantId == null ? "AVAILABLE" : "OCCUPIED");
         stallMapper.updateById(s);
+        if (previousMerchantId != null && !previousMerchantId.equals(merchantId)) {
+            merchantPowerDeviceService.archiveByMerchantAndStall(previousMerchantId, stallId, "铺位更换商户");
+        }
     }
 
     private void requireActiveMerchant(Long merchantId) {

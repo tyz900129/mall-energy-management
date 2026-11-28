@@ -20,16 +20,28 @@ import {
 export type PrinterConnection = 'usb' | 'serial' | 'bluetooth' | null
 
 export interface PrintableSpec {
+  /** 标签纸原始物理尺寸（用户语义），仅用于 UI 展示 */
   widthMm: number
   heightMm: number
+  /** 实际送入打印头时的横向尺寸（≤ B1 打印头 48mm），即画布宽度 */
+  printWidthMm?: number
+  /** 走纸方向的长度，即画布高度；不传则用 heightMm */
+  feedMm?: number
   direction?: 'landscape' | 'portrait'
   labelType?: string
 }
 
-/** B1 常用规格预设 */
+/** B1 打印头物理上限：203dpi × 384px ≈ 48mm。横跨方向超过会被裁切。 */
+export const B1_PRINTHEAD_MM = 48
+
+/** B1 常用规格预设。
+ *  B1 的 printDirection = "top"，画布 width 是横跨打印头的边，height 是走纸方向。
+ *  50×30 标签纸：30mm 边横跨打印头（短边贴头），50mm 走纸 → 用户语义上是"横向标签"。
+ *  50×70 标签纸：48mm 横跨打印头（取打印头上限），70mm 走纸 → 内容沿走纸方向排。
+ */
 export const NIIMBOT_B1_PRESETS: Record<string, PrintableSpec> = {
-  '50x30': { widthMm: 50, heightMm: 30, direction: 'landscape', labelType: 'NIIMBOT_B1_LABEL_50x30' },
-  '50x70': { widthMm: 50, heightMm: 70, direction: 'landscape', labelType: 'NIIMBOT_B1_LABEL_50x70' },
+  '50x30': { widthMm: 50, heightMm: 30, printWidthMm: 30, feedMm: 50, direction: 'landscape', labelType: 'NIIMBOT_B1_LABEL_50x30' },
+  '50x70': { widthMm: 50, heightMm: 70, printWidthMm: B1_PRINTHEAD_MM, feedMm: 70, direction: 'portrait', labelType: 'NIIMBOT_B1_LABEL_50x70' },
 }
 
 const printer = ref<PrinterService | null>(null)
@@ -151,11 +163,14 @@ export async function printCanvas(canvas: HTMLCanvasElement, spec: PrintableSpec
     return false
   }
   try {
+    // 先把"发送打印中..."刷到 UI，再进入同步编码，避免浏览器假死时用户以为按钮没响应
+    status.message = '发送打印中...'
+    await new Promise(r => setTimeout(r, 30))
     let src = fitToPrinthead(canvas, printer.value.getStatus().profile!)
     if (spec.direction === 'portrait') {
-      src = rotateCanvas(src, 90)
+      // 已在 preset 层把画布按打印头方向排好，这里不再旋转
+      src = rotateCanvas(src, 0)
     }
-    status.message = '发送打印中...'
     await printer.value.print(src, { density: 1, copies: 1 })
     status.message = '打印任务已发送 ✓'
     return true

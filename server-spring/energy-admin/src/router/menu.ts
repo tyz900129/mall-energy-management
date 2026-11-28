@@ -1,7 +1,7 @@
 import type { Component } from 'vue'
 import {
   Odometer, Tickets, OfficeBuilding, DataAnalysis, Share, Warning, Key,
-  Management, Shop, Grid, ChatDotRound, Connection, Setting, Calendar
+  Management, Shop, Grid, ChatDotRound, Connection, Setting, Calendar, Tools
 } from '@element-plus/icons-vue'
 
 export interface MenuItem {
@@ -50,6 +50,13 @@ export const MENU_GROUPS: MenuGroup[] = [
     ]
   },
   {
+    key: 'merchant-power-management', title: '商户用电管理', icon: Warning,
+    anyOf: ['merchant.power.view'],
+    items: [
+      { path: '/merchant-power/devices', title: '设备台账', permission: 'merchant.power.view' }
+    ]
+  },
+  {
     key: 'energy-management', title: '能源管理', icon: DataAnalysis,
     anyOf: ['energy.dashboard.view', 'energy.analysis.view', 'energy.dimension.view', 'energy.sync.view', 'energy.bill.view', 'energy.arrears.view', 'energy.anomaly.view', 'energy.balance-warning.view', 'energy.offline.view', 'energy.exception.view'],
     items: [
@@ -87,6 +94,15 @@ export const MENU_GROUPS: MenuGroup[] = [
       { path: '/inspection/issues', title: '问题与整改', permission: 'inspection.issue.manage' },
       { path: '/inspection/config', title: '巡检配置', permission: 'inspection.plan.manage' },
       { path: '/exception', title: '异常中心', permission: 'exception.view' }
+    ]
+  },
+  {
+    key: 'repair-management', title: '报修管理', icon: Tools,
+    anyOf: ['repair.view', 'repair.stats.view'],
+    items: [
+      { path: '/repair/dashboard', title: '维修工作台', permission: 'repair.view' },
+      { path: '/repair/tickets', title: '报修工单', permission: 'repair.view' },
+      { path: '/repair/stats', title: '维修数据仪表盘', permission: 'repair.stats.view' }
     ]
   },
   {

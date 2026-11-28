@@ -166,25 +166,33 @@ function makeLabelCanvas(pngBlob: Blob, lines: string[], preset: keyof typeof NI
     const spec = NIIMBOT_B1_PRESETS[preset]
     const DPI = 203
     const mm2px = DPI / 25.4
+    // B1 printDirection=top：画布 width 横跨打印头（≤48mm），height 走纸方向
     const c = document.createElement('canvas')
-    c.width = Math.round(spec.widthMm * mm2px)
-    c.height = Math.round(spec.heightMm * mm2px)
+    c.width = Math.round((spec.printWidthMm ?? spec.widthMm) * mm2px)
+    c.height = Math.round((spec.feedMm ?? spec.heightMm) * mm2px)
     const ctx = c.getContext('2d')!
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height)
     const img = new Image()
     img.onload = () => {
-      const H = c.height, W = c.width
-      const qrSize = Math.round(H * 0.7)
-      const qrX = Math.round(W * 0.05), qrY = Math.round((H - qrSize) / 2)
+      const W = c.width, H = c.height
+      // 二维码占左侧正方形区域，右侧/下方排文字
+      const qrSize = Math.round(Math.min(W * 0.55, H * 0.55))
+      const qrX = Math.round(W * 0.06), qrY = Math.round(H * 0.08)
       ctx.drawImage(img, qrX, qrY, qrSize, qrSize)
       ctx.fillStyle = '#000'
+      // 文字排在二维码右侧，若高度不足则排到二维码下方
       const textX = qrX + qrSize + Math.round(W * 0.06)
-      const lineHeight = Math.round(H / (lines.length + 1))
+      const textTop = qrY
+      const lineHeight = Math.round(H / (lines.length + 2))
+      ctx.textAlign = 'left'
+      ctx.textBaseline = 'top'
       lines.forEach((line, i) => {
-        ctx.font = `bold ${Math.round(lineHeight * 0.55)}px "Microsoft YaHei", sans-serif`
+        ctx.font = `bold ${Math.round(lineHeight * 0.6)}px "Microsoft YaHei", sans-serif`
         let t = line
-        while (ctx.measureText(t).width > W - textX && t.length > 0) t = t.slice(0, -1) + '…'
-        ctx.fillText(t, textX, Math.round(lineHeight * (i + 0.3)))
+        // 超长截断：优先按文本区可用宽度
+        const maxW = Math.max(W - textX, W * 0.9) - textX
+        while (ctx.measureText(t).width > maxW && t.length > 0) t = t.slice(0, -1) + '…'
+        ctx.fillText(t, textX, textTop + Math.round(lineHeight * (i + 0.3)))
       })
       resolve(c)
     }

@@ -1,10 +1,10 @@
 # 权限码清单（自动生成）
 
 > 自动生成，请勿手改。生成命令：`python scripts/ai/generate-context.py`
-> 生成时间：2026-11-20 20:25:49 ｜ 代码锚点：main@ada7ce1
+> 生成时间：2026-11-22 22:28:19 ｜ 代码锚点：main@f66c070
 
 
-共 173 个权限码，来源为 `@PreAuthorize`、`RequestPermissionResolver` 与迁移脚本。
+共 178 个权限码，来源为 `@PreAuthorize`、`RequestPermissionResolver` 与迁移脚本。
 
 > 角色授权关系以数据库 `sys_role_permission` 为准，本表不反映“谁拥有”。
 
@@ -104,6 +104,11 @@
 | `merchant.id` | `V94__complaint_module.sql` |
 | `merchant.manage` | `V43__fine_grained_permissions.sql`<br>`security/RequestPermissionResolver.java` |
 | `merchant.menu` | `V111__reapply_role_data_permission_alignment.sql`<br>`V43__fine_grained_permissions.sql`<br>`V87__role_default_permission_refinement.sql`<br>`V88__role_page_data_permission_alignment.sql` |
+| `merchant.power.check` | `security/RequestPermissionResolver.java` |
+| `merchant.power.contact.manage` | `security/RequestPermissionResolver.java` |
+| `merchant.power.import` | `security/RequestPermissionResolver.java` |
+| `merchant.power.manage` | `security/RequestPermissionResolver.java` |
+| `merchant.power.view` | `security/RequestPermissionResolver.java` |
 | `merchant.query` | `V43__fine_grained_permissions.sql`<br>`V87__role_default_permission_refinement.sql`<br>`security/RequestPermissionResolver.java` |
 | `merchant.view` | `V111__reapply_role_data_permission_alignment.sql`<br>`V43__fine_grained_permissions.sql`<br>`V86__sys_department_and_permission_scope.sql`<br>`V87__role_default_permission_refinement.sql`<br>`V88__role_page_data_permission_alignment.sql`<br>`security/RequestPermissionResolver.java` |
 | `metering.manage` | `V43__fine_grained_permissions.sql`<br>`security/RequestPermissionResolver.java` |

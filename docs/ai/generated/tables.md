@@ -1,10 +1,10 @@
 # 数据表清单（自动生成）
 
 > 自动生成，请勿手改。生成命令：`python scripts/ai/generate-context.py`
-> 生成时间：2026-11-20 20:25:49 ｜ 代码锚点：main@ada7ce1
+> 生成时间：2026-11-22 22:28:19 ｜ 代码锚点：main@f66c070
 
 
-共 160 张表，来自 60 个含建表语句的迁移脚本（最高 V112）。
+共 164 张表，来自 61 个含建表语句的迁移脚本（最高 V117）。
 
 | 表名 | 创建迁移 | 版本 |
 |---|---|---|
@@ -168,3 +168,7 @@
 | `energy_exception_monitor_setting` | V110__energy_device_offline_and_exception_account.sql | V110 |
 | `energy_exception_sync_run` | V110__energy_device_offline_and_exception_account.sql | V110 |
 | `inspection_task_log` | V112__inspection_task_operation_log.sql | V112 |
+| `merchant_power_check` | V117__merchant_power_device.sql | V117 |
+| `merchant_power_check_item` | V117__merchant_power_device.sql | V117 |
+| `merchant_power_device` | V117__merchant_power_device.sql | V117 |
+| `merchant_power_maintenance_log` | V117__merchant_power_device.sql | V117 |

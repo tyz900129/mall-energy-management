@@ -166,6 +166,7 @@ public class QrInspectionService {
             case SCENE_WH_COMM -> "仓库商管巡检";
             case SCENE_WH_PROP -> "仓库物业巡检";
             case SCENE_JOINT   -> "联合巡检";
+            case "MERCHANT_POWER" -> "商户用电检查";
             default -> scene;
         };
     }
@@ -760,13 +761,17 @@ public class QrInspectionService {
     }
 
     private void pushPlanCard(QrInspectionPlan plan, QrInspectionPlanRound round) {
-        String link = baseUrl() + "/warehouse/inspect?scene=" + plan.getScene() + "&planId=" + plan.getId();
-        StringBuilder b = new StringBuilder("### 📋 巡检任务提醒\n\n");
+        String link = baseUrl() + ("MERCHANT_POWER".equals(plan.getScene())
+                ? "/merchant-power/check?planId=" + plan.getId()
+                : "/warehouse/inspect?scene=" + plan.getScene() + "&planId=" + plan.getId());
+        boolean power = "MERCHANT_POWER".equals(plan.getScene());
+        StringBuilder b = new StringBuilder(power ? "### ⚡ 商户用电检查提醒\n\n" : "### 📋 巡检任务提醒\n\n");
         b.append("**类型**：").append(sceneLabel(plan.getScene())).append("\n");
         b.append("**部门**：").append(deptNameOf(plan.getDeptCode())).append("\n");
         b.append("**巡检日期**：").append(round.getDueDate().toString()).append("\n");
-        b.append("**要求**：请今日完成巡检，扫码或搜索铺位后填写表单提交\n\n");
-        b.append("[👉 打开巡检页面](").append(link).append(")");
+        b.append("**要求**：").append(power ? "请本月完成商户铺位用电设备检查，扫描铺位码逐台核查并提交\n\n"
+                : "请今日完成巡检，扫码或搜索铺位后填写表单提交\n\n");
+        b.append("[👉 ").append(power ? "打开待检铺位" : "打开巡检页面").append("](").append(link).append(")");
         List<Long> cfgs = filterByEvent(deptWebhookMapper.primaryConfigIdsOfDept(plan.getDeptId()), "QR_INSPECTION_DUE");
         if (!cfgs.isEmpty()) notificationService.sendToConfigs(cfgs, "QR_INSPECTION_DUE", b.toString());
         else log.warn("qr inspection plan {} dept {} has no enabled webhook", plan.getId(), plan.getDeptCode());

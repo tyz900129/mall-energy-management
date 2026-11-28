@@ -2,7 +2,7 @@
 
 > 本文件是 AI 协作的唯一规则源。任何 AI 在修改本仓库前，先读完本文件，再按 §6 路由到对应模块卡。
 > 优先级：**用户本轮明确指令 > 代码与数据库的客观事实 > 本文件 > docs/ai/** > README.md / 旧文档**。
-> 核对锚点：2026-11-18 ｜ main ｜ Flyway 最高 V116 ｜ 当前另有分支 feat/permission-code-model
+> 核对锚点：2026-11-28 ｜ main ｜ Flyway 最高 V118 ｜ 权限码模型已并入 main
 
 ---
 
@@ -15,7 +15,7 @@
 |---|---|
 | 后端 | `server-spring/energy-management`，Java 17 / Spring Boot 3.3.5 / MyBatis-Plus / MySQL 8 / Flyway |
 | 前端 | `server-spring/energy-admin`，Vue 3 / TypeScript / Vite / Element Plus / Pinia |
-| 迁移 | `server-spring/energy-management/src/main/resources/db/migration`，当前最高 V116 |
+| 迁移 | `server-spring/energy-management/src/main/resources/db/migration`，当前最高 V118 |
 | 部署 | Docker Compose；220 生产、225 开发（细节不在本文件） |
 | 代码规模 | 约 385 个 Java 文件、57 个 Controller、90 个前端页面 |
 
@@ -117,7 +117,8 @@ npm run build   # vue-tsc --noEmit && vite build
 | 任务涉及 | 先读 |
 |---|---|
 | 客诉 / 服务管理 | `docs/ai/modules/complaint.md` |
-| 能源 / 用量 / 账单 / 欠费 | `docs/ai/modules/energy.md` |
+| 商户用电设备台账 / 用电安全检查 | `docs/ai/modules/merchant-power.md` |
+| 能源 / 用量 / 账单 / 欠费 / 设备离线告警 | `docs/ai/modules/energy.md` |
 | 设施巡检 / 设备台账 / 任务中心日历 | `docs/ai/modules/inspection.md` |
 | 门禁 / 访客 / 通行记录 | `docs/ai/modules/access.md` |
 | 营运巡场 | `docs/ai/modules/ops-patrol.md` |

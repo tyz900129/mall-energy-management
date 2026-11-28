@@ -17,6 +17,10 @@ public class QrInspectionIssue {
     private String deptCode;
     private String deptName;
     private Long stallId;
+    /** 来源类型：MERCHANT_POWER 等；为空表示二维码巡检自身 */
+    private String sourceType;
+    private Long sourceId;
+    private Long merchantId;
     private String summaryText;
     /** [{fieldCode,fieldLabel,category,abnormalValue,photoUrl}] */
     private String itemsJson;

@@ -65,6 +65,14 @@
           </div>
           <div class="action-arrow">›</div>
         </div>
+        <div v-if="canPowerCheck" class="card action-card" @click="openPowerCheck">
+          <div class="action-icon">⚡</div>
+          <div class="action-body">
+            <div class="action-title">用电安全检查</div>
+            <div class="action-sub">逐台核查商户用电设备</div>
+          </div>
+          <div class="action-arrow">›</div>
+        </div>
         <div v-if="canToday" class="card action-card" @click="openTodayClearance">
           <div class="action-icon">📊</div>
           <div class="action-body">
@@ -200,7 +208,8 @@ const canClearance = computed(() => loggedIn.value && userStore.hasPermission('o
 const canProperty = computed(() => loggedIn.value && userStore.hasPermission('operation.clearance.review'))
 const canMaterial = computed(() => loggedIn.value && userStore.hasPermission('operation.merchant.view'))
 const canToday = computed(() => loggedIn.value && userStore.hasPermission('operation.clearance.view'))
-const anyAction = computed(() => canClearance.value || canProperty.value || canMaterial.value || canToday.value || !!jointScene.value)
+const canPowerCheck = computed(() => loggedIn.value && userStore.hasPermission('merchant.power.check'))
+const anyAction = computed(() => canClearance.value || canProperty.value || canMaterial.value || canToday.value || canPowerCheck.value || !!jointScene.value)
 
 const isWarehouse = computed(() => stall.value && stall.value.businessType === 'CK')
 const qrScenes = computed(() => scenes.value.filter((s: any) => s.scene.startsWith('WAREHOUSE_') || s.scene === 'JOINT'))
@@ -354,6 +363,10 @@ function answerText(value: any, type: string) {
 function openQrInspection(s: any) {
   // 跳转扫码表单 H5（同页面渲染，通过参数传递 template + scene）
   window.location.href = `/warehouse/inspect?token=${token}&scene=${s.scene}&planId=${s.planId || ''}&taskId=${s.taskId || ''}`
+}
+
+function openPowerCheck() {
+  router.push({ path: '/merchant-power/check', query: { token } })
 }
 
 onMounted(async () => {

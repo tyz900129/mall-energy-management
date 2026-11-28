@@ -366,12 +366,13 @@ async function doDisconnect() { await disconnectPrinter(); ElMessage.info('已�
 function makeLabelCanvas(pngBlob: Blob, lines: string[], preset: keyof typeof NIIMBOT_B1_PRESETS): Promise<HTMLCanvasElement> {
   return new Promise((resolve, reject) => {
     const spec = NIIMBOT_B1_PRESETS[preset]
+    // B1 printDirection=top：画布 width 横跨打印头（≤48mm），height 走纸方向
     // 标签纸假设 203 DPI → 1mm ≈ 8px
     const DPI = 203
     const mm2px = DPI / 25.4
     const c = document.createElement('canvas')
-    const W = Math.round(spec.widthMm * mm2px)
-    const H = Math.round(spec.heightMm * mm2px)
+    const W = Math.round((spec.printWidthMm ?? spec.widthMm) * mm2px)
+    const H = Math.round((spec.feedMm ?? spec.heightMm) * mm2px)
     c.width = W
     c.height = H
     const ctx = c.getContext('2d')!
@@ -379,23 +380,25 @@ function makeLabelCanvas(pngBlob: Blob, lines: string[], preset: keyof typeof NI
 
     const img = new Image()
     img.onload = () => {
-      // QR 占左边约 60% 高度，右边是文字
-      const qrSize = Math.round(H * 0.7)
-      const qrX = Math.round(W * 0.05)
-      const qrY = Math.round((H - qrSize) / 2)
+      // QR 占左侧正方形区域，右侧是文字
+      const qrSize = Math.round(Math.min(W * 0.55, H * 0.55))
+      const qrX = Math.round(W * 0.06)
+      const qrY = Math.round(H * 0.08)
       ctx.drawImage(img, qrX, qrY, qrSize, qrSize)
 
       ctx.fillStyle = '#000'
       const textX = qrX + qrSize + Math.round(W * 0.06)
-      const lineHeight = Math.round(H / (lines.length + 1))
+      const textTop = qrY
+      const lineHeight = Math.round(H / (lines.length + 2))
       ctx.textAlign = 'left'
       ctx.textBaseline = 'top'
       lines.forEach((line, i) => {
-        ctx.font = `bold ${Math.round(lineHeight * 0.55)}px "Microsoft YaHei", sans-serif`
+        ctx.font = `bold ${Math.round(lineHeight * 0.6)}px "Microsoft YaHei", sans-serif`
         // 超长截断
+        const maxW = Math.max(W - textX, W * 0.9) - textX
         let text = line
-        while (ctx.measureText(text).width > W - textX && text.length > 0) text = text.slice(0, -1) + '…'
-        ctx.fillText(text, textX, Math.round(lineHeight * (i + 0.3)))
+        while (ctx.measureText(text).width > maxW && text.length > 0) text = text.slice(0, -1) + '…'
+        ctx.fillText(text, textX, textTop + Math.round(lineHeight * (i + 0.3)))
       })
       resolve(c)
     }

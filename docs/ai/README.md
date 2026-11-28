@@ -34,6 +34,7 @@ docs/ai/
 │   ├── inspection.md
 │   ├── access.md
 │   ├── ops-patrol.md
+│   ├── merchant-power.md
 │   └── system-permission.md
 ├── generated/              # 脚本生成的事实快照，禁止手改
 │   ├── api-map.md          # 482 个接口：路径、HTTP、方法、代码内权限

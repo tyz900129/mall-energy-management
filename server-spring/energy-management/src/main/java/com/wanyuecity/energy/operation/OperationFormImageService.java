@@ -22,7 +22,7 @@ import java.util.UUID;
 
 @Service
 public class OperationFormImageService {
-    private static final Set<String> FORM_TYPES = Set.of("CLEARANCE", "PROPERTY");
+    private static final Set<String> FORM_TYPES = Set.of("CLEARANCE", "PROPERTY", "POWER");
     /** 缩略图长边像素，画册/列表只加载缩略图，体积约为原图的 1/10 */
     private static final int THUMB_MAX_SIDE = 480;
     private final JdbcTemplate jdbc;

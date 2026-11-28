@@ -11,6 +11,8 @@ const routes = [
   { path: '/operation/stall/:token', name: 'OperationStallScan', component: () => import('@/views/OperationStallScan.vue'), meta: { public: true, title: '铺位服务' } },
   { path: '/warehouse/inspect', name: 'WarehouseInspectForm', component: () => import('@/views/WarehouseInspectForm.vue'), meta: { public: true, title: '仓库巡检' } },
   { path: '/warehouse/rectify/:token', name: 'QrRectify', component: () => import('@/views/QrRectify.vue'), meta: { public: true, title: '整改提交' } },
+  { path: '/merchant-power/check', name: 'MerchantPowerCheck', component: () => import('@/views/MerchantPowerCheck.vue'), meta: { public: true, title: '商户用电安全检查' } },
+  { path: '/repair/submit', name: 'RepairSubmit', component: () => import('@/views/repair/RepairSubmit.vue'), meta: { public: true, title: '我要报修' } },
   { path: '/operation/accountability/:id/print', name: 'OperationAccountabilityPrint', component: () => import('@/views/OperationAccountabilityPrint.vue'), meta: { title: '打印追责单', permission:'operation.accountability.view' } },
   { path: '/patrol/entry', name: 'PatrolEntry', component: () => import('@/views/PatrolEntry.vue'), meta: { public: true, title: '今日巡场', identityPermission: 'patrol.submit' } },
   { path: '/patrol/form', name: 'PatrolForm', component: () => import('@/views/PatrolForm.vue'), meta: { public: true, title: '点位巡检', identityPermission: 'patrol.submit' } },
@@ -95,6 +97,7 @@ const routes = [
       { path: 'stall', name: 'Stall', component: () => import('@/views/Stall.vue'), meta: { title: '铺位管理', permission:'stall.menu' } },
       { path: 'stall/:id/engineering', name: 'StallEngineering', component: () => import('@/views/StallEngineering.vue'), meta: { title: '铺位工程资料', permission:'stall.engineering.view' } },
       { path: 'stall-device', name: 'StallDevice', component: () => import('@/views/StallDevice.vue'), meta: { title: '设备绑定', permission:'metering.menu' } },
+      { path: 'merchant-power/devices', name: 'MerchantPowerDevices', component: () => import('@/views/MerchantPowerDevices.vue'), meta: { title: '商户用电设备台账', permission:'merchant.power.view' } },
       { path: 'system/user', name: 'SystemUser', component: () => import('@/views/SystemUser.vue'), meta: { title: '用户与权限', permission:'system.user.view' } },
       { path: 'system/organization', name: 'Organization', component: () => import('@/views/Organization.vue'), meta: { title: '组织架构', permission:'system.dept.view' } },
       { path: 'system/dictionary', name: 'BusinessDictionary', component: () => import('@/views/BusinessDictionary.vue'), meta: { title: '基础字典', permission:'system.dictionary.view' } },
@@ -113,7 +116,11 @@ const routes = [
       { path: 'complaints/staff', name: 'ComplaintStaff', component: () => import('@/views/ComplaintStaff.vue'), meta: { title: '客诉人员名单', permission:'complaint.staff.manage' } },
       // 二维码批量导出 / 商管自助下载
       { path: 'qr-batch-export', name: 'QrBatchExport', component: () => import('@/views/QrBatchExport.vue'), meta: { title: '二维码批量导出', permission:'stall.qr.batch.view' } },
-      { path: 'qr-self-service', name: 'QrSelfService', component: () => import('@/views/MyQrSelfService.vue'), meta: { title: '我的二维码', permission:'stall.qr.self.view' } }
+      { path: 'qr-self-service', name: 'QrSelfService', component: () => import('@/views/MyQrSelfService.vue'), meta: { title: '我的二维码', permission:'stall.qr.self.view' } },
+      // 报修管理
+      { path: 'repair/dashboard', name: 'RepairDashboard', component: () => import('@/views/repair/RepairDashboard.vue'), meta: { title: '维修工作台', permission:'repair.view' } },
+      { path: 'repair/tickets', name: 'RepairTickets', component: () => import('@/views/repair/RepairTickets.vue'), meta: { title: '报修工单', permission:'repair.view' } },
+      { path: 'repair/stats', name: 'RepairStats', component: () => import('@/views/repair/RepairStats.vue'), meta: { title: '维修数据仪表盘', permission:'repair.stats.view' } }
     ]
   },
   { path: '/:pathMatch(.*)*', redirect: '/' }

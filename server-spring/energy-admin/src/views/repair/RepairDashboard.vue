@@ -1,0 +1,134 @@
+<template>
+  <div class="repair-dashboard">
+    <el-row :gutter="16" class="stats-row">
+      <el-col :span="6">
+        <el-card shadow="never" class="stat-card">
+          <div class="stat-value" style="color: #e6a23c">{{ stats.pendingCount || 0 }}</div>
+          <div class="stat-label">待抢单</div>
+        </el-card>
+      </el-col>
+      <el-col :span="6">
+        <el-card shadow="never" class="stat-card">
+          <div class="stat-value" style="color: #409eff">{{ stats.activeCount || 0 }}</div>
+          <div class="stat-label">处理中</div>
+        </el-card>
+      </el-col>
+      <el-col :span="6">
+        <el-card shadow="never" class="stat-card">
+          <div class="stat-value" style="color: #67c23a">{{ stats.todayClosedCount || 0 }}</div>
+          <div class="stat-label">今日已完成</div>
+        </el-card>
+      </el-col>
+      <el-col :span="6">
+        <el-card shadow="never" class="stat-card">
+          <div class="stat-value">{{ stats.avgDurationMin || 0 }}min</div>
+          <div class="stat-label">平均响应</div>
+        </el-card>
+      </el-col>
+    </el-row>
+
+    <!-- 待抢单池 -->
+    <el-card shadow="never" class="section">
+      <template #header>
+        <span>🟢 待抢单池（谁有空谁接）</span>
+      </template>
+      <el-empty v-if="!pendingTickets.length" description="暂无待抢单" />
+      <div v-else class="ticket-grid">
+        <div v-for="t in pendingTickets" :key="t.id" class="ticket-card" :class="{ danger: t.dangerFlag }">
+          <div class="ticket-no">#{{ t.ticketNo }}</div>
+          <div class="ticket-loc">{{ t.floorName || '' }} {{ t.locationText || '' }}</div>
+          <div class="ticket-desc">{{ t.title }}</div>
+          <div class="ticket-meta">
+            <span :class="{ overdue: t.waitingMin > 30 }">已等 {{ t.waitingMin }} 分钟</span>
+            <el-tag v-if="t.dangerFlag" type="danger" size="small">危险</el-tag>
+          </div>
+          <el-button type="primary" size="small" style="width: 100%; margin-top: 8px" @click="claim(t)">
+            我来接单
+          </el-button>
+        </div>
+      </div>
+    </el-card>
+
+    <!-- 员工分组 -->
+    <el-card shadow="never" class="section">
+      <template #header>
+        <span>👷 员工处理中</span>
+      </template>
+      <el-empty v-if="!byAssignee.length" description="暂无处理中工单" />
+      <div v-for="g in byAssignee" :key="g.userId" class="assignee-group">
+        <div class="assignee-header">
+          <span>{{ g.userName }}</span>
+          <el-tag size="small">{{ g.activeCount }} 单</el-tag>
+        </div>
+        <div class="ticket-grid">
+          <div v-for="t in g.tickets" :key="t.id" class="ticket-card small">
+            <div class="ticket-no">#{{ t.ticketNo }}</div>
+            <div class="ticket-loc">{{ t.floorName || '' }}</div>
+            <div class="ticket-desc">{{ t.title }}</div>
+            <div class="ticket-meta">
+              <el-tag size="small" :type="t.status === 'processing' ? 'warning' : 'info'">
+                {{ statusText(t.status) }}
+              </el-tag>
+              <span :class="{ overdue: t.elapsedMin > 60 }">{{ t.elapsedMin }} 分钟</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </el-card>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, reactive, onMounted } from 'vue'
+import { ElMessage } from 'element-plus'
+import { repairApi } from '@/api/repair'
+
+const stats = reactive<any>({})
+const pendingTickets = ref<any[]>([])
+const byAssignee = ref<any[]>([])
+
+function statusText(s: string) {
+  return { accepted: '已接单', processing: '处理中' }[s] || s
+}
+
+async function load() {
+  try {
+    const data = await repairApi.dashboard()
+    Object.assign(stats, data.stats || {})
+    pendingTickets.value = data.pendingTickets || []
+    byAssignee.value = data.byAssignee || []
+  } catch { /* silent */ }
+}
+
+async function claim(t: any) {
+  try {
+    await repairApi.claim(t.id)
+    ElMessage.success('接单成功')
+    load()
+  } catch (e: any) {
+    ElMessage.error(e?.message || '这单刚被别人接了')
+  }
+}
+
+onMounted(load)
+setInterval(load, 30000)
+</script>
+
+<style scoped>
+.stats-row { margin-bottom: 16px; }
+.stat-card { text-align: center; }
+.stat-value { font-size: 28px; font-weight: 700; }
+.stat-label { color: #909399; font-size: 13px; margin-top: 4px; }
+.section { margin-bottom: 16px; }
+.ticket-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.ticket-card { padding: 12px; border: 1px solid #e4e7ed; border-radius: 6px; }
+.ticket-card.danger { border-color: #f56c6c; background: #fef0f0; }
+.ticket-card.small { padding: 10px; }
+.ticket-no { font-weight: 600; font-size: 13px; color: #409eff; }
+.ticket-loc { font-size: 13px; color: #606266; margin-top: 4px; }
+.ticket-desc { font-size: 13px; margin-top: 4px; }
+.ticket-meta { display: flex; justify-content: space-between; margin-top: 8px; font-size: 12px; color: #909399; }
+.overdue { color: #f56c6c; font-weight: 600; }
+.assignee-group { margin-bottom: 16px; }
+.assignee-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-weight: 600; }
+</style>

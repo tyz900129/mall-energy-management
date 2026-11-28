@@ -1,0 +1,11 @@
+package com.wanyuecity.energy.merchantpower.service.dto;
+
+import jakarta.validation.constraints.Size;
+import lombok.Data;
+
+@Data
+public class ArchiveRequest {
+
+    @Size(max = 255, message = "归档原因不能超过255个字符")
+    private String reason;
+}

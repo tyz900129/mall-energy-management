@@ -1,10 +1,10 @@
 # 接口地图（自动生成）
 
 > 自动生成，请勿手改。生成命令：`python scripts/ai/generate-context.py`
-> 生成时间：2026-11-20 20:25:49 ｜ 代码锚点：main@ada7ce1
+> 生成时间：2026-11-22 22:28:19 ｜ 代码锚点：main@f66c070
 
 
-共 518 个接口，60 个控制器。
+共 533 个接口，62 个控制器。
 
 > “代码内权限”为空表示该接口由 `RequestPermissionResolver` 的路径映射鉴权，未写 `@PreAuthorize`。
 
@@ -164,6 +164,21 @@
 | merchant | MerchantController | getByCode | GET | `/api/v1/merchants/code/{code}` | — |
 | merchant | MerchantController | get | GET | `/api/v1/merchants/{id}` | — |
 | merchant | MerchantController | update | PUT | `/api/v1/merchants/{id}` | — |
+| merchantpower | MerchantPowerCheckController | dueStalls | GET | `/api/v1/merchant-power/checks/due-stalls` | — |
+| merchantpower | MerchantPowerCheckController | checkForm | GET | `/api/v1/merchant-power/stalls/{token}/check-form` | — |
+| merchantpower | MerchantPowerCheckController | submit | POST | `/api/v1/merchant-power/stalls/{token}/checks` | — |
+| merchantpower | MerchantPowerCheckController | uploadPhoto | POST | `/api/v1/merchant-power/stalls/{token}/photos` | — |
+| merchantpower | MerchantPowerDeviceController | page | GET | `/api/v1/merchant-power/devices` | — |
+| merchantpower | MerchantPowerDeviceController | create | POST | `/api/v1/merchant-power/devices` | — |
+| merchantpower | MerchantPowerDeviceController | export | GET | `/api/v1/merchant-power/devices/export` | — |
+| merchantpower | MerchantPowerDeviceController | importExcel | POST | `/api/v1/merchant-power/devices/import` | — |
+| merchantpower | MerchantPowerDeviceController | template | GET | `/api/v1/merchant-power/devices/import-template` | — |
+| merchantpower | MerchantPowerDeviceController | detail | GET | `/api/v1/merchant-power/devices/{id}` | — |
+| merchantpower | MerchantPowerDeviceController | update | PUT | `/api/v1/merchant-power/devices/{id}` | — |
+| merchantpower | MerchantPowerDeviceController | archive | POST | `/api/v1/merchant-power/devices/{id}/archive` | — |
+| merchantpower | MerchantPowerDeviceController | merchants | GET | `/api/v1/merchant-power/merchants` | — |
+| merchantpower | MerchantPowerDeviceController | updateContact | PATCH | `/api/v1/merchant-power/merchants/{merchantId}/contact` | — |
+| merchantpower | MerchantPowerDeviceController | stalls | GET | `/api/v1/merchant-power/stalls` | — |
 | notification | WebhookConfigController | list | GET | `/api/v1/webhooks/config` | — |
 | notification | WebhookConfigController | create | POST | `/api/v1/webhooks/config` | — |
 | notification | WebhookConfigController | delete | DELETE | `/api/v1/webhooks/config/{id}` | — |

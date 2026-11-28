@@ -7,6 +7,7 @@ import com.wanyuecity.energy.merchant.entity.Merchant;
 import com.wanyuecity.energy.merchant.mapper.MerchantMapper;
 import com.wanyuecity.energy.merchant.service.dto.MerchantUpsertRequest;
 import com.wanyuecity.energy.merchant.service.dto.MerchantView;
+import com.wanyuecity.energy.merchantpower.service.MerchantPowerDeviceService;
 import com.wanyuecity.energy.platform.service.MerchantCodeExtractor;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -25,6 +26,7 @@ public class MerchantService {
     private static final List<String> ALLOWED_STATUS = List.of("ACTIVE", "INACTIVE", "SUSPENDED");
 
     private final MerchantMapper mapper;
+    private final MerchantPowerDeviceService merchantPowerDeviceService;
 
     public Page<MerchantView> list(String keyword, String status, int pageNum, int pageSize) {
         LambdaQueryWrapper<Merchant> q = new LambdaQueryWrapper<Merchant>()
@@ -95,8 +97,13 @@ public class MerchantService {
                 throw BizException.badRequest("merchant_code already exists");
             }
         }
+        String previousStatus = m.getStatus();
         applyRequest(m, req);
         mapper.updateById(m);
+        // 商户停用或撤柜即归档其全部在用设备；恢复经营不自动恢复，需重新录入。
+        if ("ACTIVE".equals(previousStatus) && !"ACTIVE".equals(m.getStatus())) {
+            merchantPowerDeviceService.archiveByMerchant(m.getId(), "商户状态变更为" + m.getStatus());
+        }
         return toView(m);
     }
 
