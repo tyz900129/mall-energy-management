@@ -209,7 +209,8 @@ public class RequestPermissionResolver {
             return read ? Rule.of("merchant.power.view") : Rule.of("merchant.power.manage");
         }
         if (path.startsWith("/api/v1/merchants/code/") || path.endsWith("/code-preview")) return Rule.of("merchant.query");
-        // 报修：扫码提交入口公开；其余按模块粒度放行，具体动作由 Controller 的 @PreAuthorize 二次校验
+        // 报修：扫码提交入口与图片上传/读取公开；其余按模块粒度放行，具体动作由 Controller 的 @PreAuthorize 二次校验
+        if (path.equals("/api/v1/upload") || path.startsWith("/api/v1/repair/attachments/")) return Rule.PUBLIC;
         if (path.startsWith("/api/v1/repair/public")) return Rule.PUBLIC;
         if (path.startsWith("/api/v1/repair")) {
             if (path.contains("/stats")) return Rule.of("repair.stats.view");
