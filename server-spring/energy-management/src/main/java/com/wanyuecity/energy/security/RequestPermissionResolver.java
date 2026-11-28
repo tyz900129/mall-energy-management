@@ -209,6 +209,14 @@ public class RequestPermissionResolver {
             return read ? Rule.of("merchant.power.view") : Rule.of("merchant.power.manage");
         }
         if (path.startsWith("/api/v1/merchants/code/") || path.endsWith("/code-preview")) return Rule.of("merchant.query");
+        // 报修：扫码提交入口公开；其余按模块粒度放行，具体动作由 Controller 的 @PreAuthorize 二次校验
+        if (path.startsWith("/api/v1/repair/public")) return Rule.PUBLIC;
+        if (path.startsWith("/api/v1/repair")) {
+            if (path.contains("/stats")) return Rule.of("repair.stats.view");
+            if (read) return Rule.of("repair.view");
+            return Rule.of("repair.view", "repair.create", "repair.claim", "repair.assign",
+                    "repair.accept", "repair.close", "repair.reassign", "repair.reject");
+        }
         if (path.startsWith("/api/v1/merchants")) return read ? Rule.of("merchant.view") : Rule.of("merchant.manage");
         if (path.matches("/api/v1/stalls/[^/]+/engineering.*")) return read ? Rule.of("stall.engineering.view") : Rule.of("stall.engineering.manage");
         if (path.matches("/api/v1/stalls/[^/]+/devices.*") || path.matches("/api/v1/devices/[^/]+/(stall|history).*"))
