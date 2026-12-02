@@ -40,7 +40,7 @@ export const B1_PRINTHEAD_MM = 48
  *  50×70 标签纸：48mm 横跨打印头（取打印头上限），70mm 走纸 → 内容沿走纸方向排。
  */
 export const NIIMBOT_B1_PRESETS: Record<string, PrintableSpec> = {
-  '50x30': { widthMm: 50, heightMm: 30, printWidthMm: 30, feedMm: 50, direction: 'landscape', labelType: 'NIIMBOT_B1_LABEL_50x30' },
+  '50x30': { widthMm: 50, heightMm: 30, printWidthMm: B1_PRINTHEAD_MM, feedMm: 30, direction: 'landscape', labelType: 'NIIMBOT_B1_LABEL_50x30' },
   '50x70': { widthMm: 50, heightMm: 70, printWidthMm: B1_PRINTHEAD_MM, feedMm: 70, direction: 'portrait', labelType: 'NIIMBOT_B1_LABEL_50x70' },
 }
 
@@ -164,13 +164,17 @@ export async function printCanvas(canvas: HTMLCanvasElement, spec: PrintableSpec
   }
   try {
     // 先把"发送打印中..."刷到 UI，再进入同步编码，避免浏览器假死时用户以为按钮没响应
-    status.message = '发送打印中...'
-    await new Promise(r => setTimeout(r, 30))
+    status.message = '正在准备打印...'
+    // 多次让出主线程，确保 loading UI 渲染完成后再进入重型编码
+    await new Promise(r => setTimeout(r, 50))
+    await new Promise(r => setTimeout(r, 0))
     let src = fitToPrinthead(canvas, printer.value.getStatus().profile!)
     if (spec.direction === 'portrait') {
       // 已在 preset 层把画布按打印头方向排好，这里不再旋转
       src = rotateCanvas(src, 0)
     }
+    status.message = '发送中...'
+    await new Promise(r => setTimeout(r, 0))
     await printer.value.print(src, { density: 1, copies: 1 })
     status.message = '打印任务已发送 ✓'
     return true
