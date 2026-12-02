@@ -204,7 +204,7 @@ public class PatrolNotifyService {
                         "SUM(CASE WHEN i.status IN ('ASSIGNED','RECTIFYING') THEN 1 ELSE 0 END) AS pending " +
                         "FROM patrol_department d " +
                         "LEFT JOIN patrol_issue i ON i.department_id = d.id AND i.submitted_at BETWEEN ? AND ? " +
-                        "GROUP BY d.id, d.name ORDER BY d.sort",
+                        "GROUP BY d.id, d.name ORDER BY d.sort_order",
                 start, end);
 
         List<Map<String, Object>> pendingList = jdbc.queryForList(
