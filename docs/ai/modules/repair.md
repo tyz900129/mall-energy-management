@@ -1,0 +1,62 @@
+# 报修管理（repair）
+
+## 代码位置
+
+- 后端：`server-spring/energy-management/src/main/java/com/wanyuecity/energy/repair/`
+  - `controller/`：`RepairPublicController`（免登录提交）、`RepairTicketController`（工单操作）、`RepairStatsController`（统计）、`RepairConfigController`（配置 + 入口二维码）、`RepairUploadController`（图片上传/读取）
+  - `service/`：`RepairTicketService`（状态机）、`RepairStatsService`、`RepairConfigService`、`RepairAttachmentService`
+- 前端：`src/views/repair/`：`RepairSubmit.vue`（免登录 `/repair/submit`，支持 `?stallId=&deptId=&merchantId=`）、`RepairDashboard.vue`、`RepairTickets.vue`、`RepairStats.vue`、`RepairConfig.vue`
+- 菜单：`src/router/menu.ts` 的 `repair-management`；路由 `src/router/index.ts`
+
+## 表 / 迁移
+
+- V119：`repair_ticket`、`repair_ticket_log`、`repair_ticket_keyword`、`repair_keyword_dict`、`repair_video_rule`、`repair_custom_location`；并给 `merchant` / `stall` 补 `merchant_type`
+- 工单流水动作：`submit / assign / claim / accept / start / arrive / close / reject`（`reject`=驳回回到待抢单）
+
+## 接口
+
+| 方法 | 路径 | 权限 |
+|---|---|---|
+| POST | `/api/v1/repair/public/pre-check`、`/submit` | 公开 |
+| GET | `/api/v1/repair/tickets` | `repair.view` |
+| POST | `/tickets/{id}/claim` | `repair.claim` |
+| POST | `/tickets/{id}/assign` | `repair.assign` |
+| POST | `/tickets/{id}/accept`、`/start`、`/arrive` | `repair.accept` |
+| POST | `/tickets/{id}/reject` | `repair.reject` |
+| POST | `/tickets/{id}/close` | `repair.close` |
+| GET | `/api/v1/repair/dashboard`、`/stats/*` | `repair.stats.view` |
+| CRUD | `/api/v1/repair/config/video-rules`、`/keywords`、`/locations` | 读 `repair.config.view` / 写 `repair.config.manage` |
+| GET | `/api/v1/repair/config/entry-qr?stallId=&deptId=` | `repair.config.view`，返回入口二维码 PNG |
+| POST | `/api/v1/upload`、GET `/api/v1/repair/attachments/{id}` | 公开 |
+
+## 状态机
+
+`pending →（claim 抢单 / assign 派单→assigned）→ accepted →（start）→ processing → closed`
+
+- `arrive` 到场签到：仅当前指派人，`accepted/processing` 且未签到时一次
+- `reject` 驳回：非 closed 均可，退回 `pending` 并清空指派人/派单/接单/开始/签到时间
+- `claim` 用乐观锁 `WHERE status='pending' AND assignee_user_id IS NULL`
+
+## 关键约束
+
+- 危险词命中后必须 `dangerAcknowledged=true` 才允许提交（后端兜底）。
+- 关键词词典 `keyword` 唯一；视频规则按 `enabled=1` + `sort` 匹配推荐。
+- 免登录接口两层放行：`SecurityConfig` permitAll + `RequestPermissionResolver` 返回 `PUBLIC`。
+- 配置路径在 Resolver 中先于通用 `/api/v1/repair` 规则匹配，避免落到工单读写权限。
+- 权限授给 SUPER_ADMIN、SYSTEM_ADMIN、PROPERTY_MANAGER、WY_SB_KZ、WY_SB_BZ（见 V119）。
+
+## 已知未做（待排期）
+
+- 转单 `reassign`、满意度评价、超时升级（`escalation_level` 字段已留）
+- 入口二维码仅单张生成/下载，未做批量 ZIP 与标签打印对接
+- `repair_custom_location` 目前为空数据，需在「报修配置」页维护
+
+## 测试
+
+```bash
+mvn -Dtest=Repair*Test test
+```
+
+## 最后核对
+
+2026-12-04 / feat/full-tree-20261128（补到场签到、驳回、配置管理、入口二维码）

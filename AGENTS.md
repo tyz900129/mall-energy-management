@@ -127,6 +127,7 @@ npm run build   # vue-tsc --noEmit && vite build
 | 设施巡检 / 设备台账 / 任务中心日历 | `docs/ai/modules/inspection.md` |
 | 门禁 / 访客 / 通行记录 | `docs/ai/modules/access.md` |
 | 营运巡场 | `docs/ai/modules/ops-patrol.md` |
+| 报修 / 维修工单 / 维修配置 | `docs/ai/modules/repair.md` |
 | 用户 / 角色 / 组织 / 字典 / Webhook / 权限 | `docs/ai/modules/system-permission.md` |
 | 新增接口 | 本文件 §3 + §5 + `RequestPermissionResolver` + 参考 Controller |
 | 新增页面 | `src/router/menu.ts` + 参考页面 + 对应模块卡 |
