@@ -3,8 +3,8 @@
     <el-card shadow="never">
       <template #header>
         <div class="title">
-          <el-icon><Tools /></el-icon>
-          <span>我要报修</span>
+          <span class="title-left"><el-icon><Tools /></el-icon><span>我要报修</span></span>
+          <el-button link type="primary" @click="router.push('/repair/status')">排队情况 ›</el-button>
         </div>
       </template>
 
@@ -69,13 +69,16 @@
           </el-upload>
         </el-form-item>
 
-        <el-form-item label="报修人姓名" required>
-          <el-input v-model="form.submitterName" placeholder="您的姓名" />
-        </el-form-item>
-
-        <el-form-item label="联系电话" required>
-          <el-input v-model="form.submitterPhone" placeholder="方便联系的手机号" />
-        </el-form-item>
+        <!-- 报修人信息取登录账号，不可手填 -->
+        <el-descriptions :column="2" border size="small" class="reporter">
+          <el-descriptions-item label="报修人">{{ userStore.user?.displayName || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="联系电话">{{ userStore.user?.phone || '未维护' }}</el-descriptions-item>
+        </el-descriptions>
+        <el-alert
+          v-if="!userStore.user?.phone"
+          type="warning" :closable="false" style="margin-bottom: 12px"
+          title="账号未维护手机号，暂时无法提交报修，请联系管理员补充"
+        />
 
         <!-- 无铺位码人员：通用入口，选楼层 + 位置 -->
         <template v-if="!merchantContext && !stallContext">
@@ -110,9 +113,11 @@
           <el-alert v-if="result.duplicateOfTicketId" type="warning" :closable="false" style="margin-bottom: 12px">
             该位置近 7 天有未完结工单，我们会优先处理您的新报修。
           </el-alert>
-          <p style="color: #909399; font-size: 13px">
-            维修人员将在 15 分钟内响应，完结后会通知您评价。
-          </p>
+          <p style="color: #909399; font-size: 13px">维修人员接单后会与您电话联系。</p>
+          <div class="success-actions">
+            <el-button type="primary" @click="goStatus">查看排队实况</el-button>
+            <el-button @click="goTrack">查询我的进度</el-button>
+          </div>
         </template>
       </el-result>
     </el-dialog>
@@ -123,12 +128,25 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import { Tools, WarningFilled, Plus } from '@element-plus/icons-vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { repairApi } from '@/api/repair'
 import { operationMerchantApi } from '@/api/operation'
+import { useUserStore } from '@/stores/user'
+
+const userStore = useUserStore()
 
 const route = useRoute()
+const router = useRouter()
 const uploadUrl = '/api/v1/upload?fieldCode=repair'
+
+function goStatus() { router.push('/repair/status') }
+function goTrack() {
+  const phone = (userStore.user?.phone || form.submitterPhone || '').trim()
+  router.push({
+    path: '/repair/status',
+    query: { ticketNo: result.value.ticketNo, phoneLast4: phone ? phone.slice(-4) : '' },
+  })
+}
 
 const form = reactive({
   title: '',
@@ -219,8 +237,8 @@ async function onSubmit() {
     ElMessage.warning('请填写问题简述和描述')
     return
   }
-  if (!form.submitterName.trim() || !form.submitterPhone.trim()) {
-    ElMessage.warning('请填写报修人姓名和电话')
+  if (!userStore.user?.phone) {
+    ElMessage.warning('账号未维护手机号，请联系管理员补充后再报修')
     return
   }
   if (!merchantContext.value && !stallContext.value && !form.floorName) {
@@ -248,6 +266,8 @@ async function onSubmit() {
     const payload = {
       ...form,
       photoUrls: photoUrls.value,
+      submitterName: userStore.user?.displayName,
+      submitterPhone: userStore.user?.phone,
       merchantId: merchantContext.value?.merchantId,
       floorName: stallContext.value?.floorName || merchantContext.value?.floorName || form.floorName || undefined,
       stallId: stallContext.value?.stallId
@@ -270,7 +290,10 @@ async function onSubmit() {
 
 <style scoped>
 .repair-submit { max-width: 600px; margin: 0 auto; padding: 16px; }
-.title { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; }
+.title { display: flex; align-items: center; justify-content: space-between; font-size: 16px; font-weight: 600; }
+.title-left { display: flex; align-items: center; gap: 8px; }
+.success-actions { display: flex; gap: 8px; justify-content: center; margin-top: 12px; }
+.reporter { margin-bottom: 16px; }
 .video-hint { margin-bottom: 16px; }
 .video-card { padding: 12px; border: 1px solid #e4e7ed; border-radius: 6px; margin-top: 8px; }
 .video-card.danger { border-color: #f56c6c; background: #fef0f0; }

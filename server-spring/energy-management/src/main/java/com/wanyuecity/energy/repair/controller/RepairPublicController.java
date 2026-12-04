@@ -1,17 +1,15 @@
 package com.wanyuecity.energy.repair.controller;
 
 import com.wanyuecity.energy.core.ApiResponse;
+import com.wanyuecity.energy.repair.service.RepairBoardService;
 import com.wanyuecity.energy.repair.service.RepairConfigService;
 import com.wanyuecity.energy.repair.service.RepairTicketService;
-import com.wanyuecity.energy.repair.service.dto.RepairCloseRequest;
-import com.wanyuecity.energy.repair.service.dto.RepairSubmitRequest;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
 
-/** 报修公开入口（扫码提交，免登录）。 */
+/** 报修公开信息入口（看板/进度/入口选项/预检）；提交需登录，见 RepairTicketController。 */
 @RestController
 @RequestMapping("/api/v1/repair/public")
 @RequiredArgsConstructor
@@ -19,6 +17,20 @@ public class RepairPublicController {
 
     private final RepairTicketService service;
     private final RepairConfigService configService;
+    private final RepairBoardService boardService;
+
+    /** 排队看板：全部待维修单号 + 在岗维修工正在处理的单号（仅单号级信息）。 */
+    @GetMapping("/board")
+    public ApiResponse<Map<String, Object>> board() {
+        return ApiResponse.ok(boardService.board());
+    }
+
+    /** 报修人查自己的进度：工单号 + 手机号后 4 位。 */
+    @GetMapping("/track")
+    public ApiResponse<Map<String, Object>> track(@RequestParam String ticketNo,
+                                                  @RequestParam String phoneLast4) {
+        return ApiResponse.ok(boardService.track(ticketNo, phoneLast4));
+    }
 
     /** 通用入口选项：楼层 + 自定义位置（无铺位码人员使用）。 */
     @GetMapping("/entry-options")
@@ -32,9 +44,4 @@ public class RepairPublicController {
         return ApiResponse.ok(service.preCheck(body.get("title"), body.get("description")));
     }
 
-    /** 提交工单。 */
-    @PostMapping("/submit")
-    public ApiResponse<Map<String, Object>> submit(@RequestBody RepairSubmitRequest req) {
-        return ApiResponse.ok(service.submit(req, null, null));
-    }
 }

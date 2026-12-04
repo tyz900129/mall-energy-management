@@ -5,10 +5,12 @@ const httpGet = (url: string, params?: any) => http.get(url, { params }) as any
 const httpPost = (url: string, data?: any) => http.post(url, data) as any
 
 export const repairApi = {
-  // 公开提交
+  // 公开：排队看板 / 进度查询 / 提交
+  board: () => http.get('/api/v1/repair/public/board') as any,
+  track: (params: any) => httpGet('/api/v1/repair/public/track', params),
   preCheck: (data: { title: string; description: string }) =>
     http.post('/api/v1/repair/public/pre-check', data) as any,
-  submit: (data: any) => http.post('/api/v1/repair/public/submit', data) as any,
+  submit: (data: any) => http.post('/api/v1/repair/tickets/submit', data) as any,
 
   // 工作台看板
   dashboard: () => http.get('/api/v1/repair/dashboard') as any,

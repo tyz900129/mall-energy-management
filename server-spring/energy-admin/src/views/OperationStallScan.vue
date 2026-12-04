@@ -13,7 +13,7 @@
       <div class="action-icon">🛠️</div>
       <div class="action-body">
         <div class="action-title">我要报修</div>
-        <div class="action-sub">设备/水电/空调故障，提交后维修人员 15 分钟内响应</div>
+        <div class="action-sub">设备/水电/空调故障，拍照描述即可提交</div>
       </div>
       <div class="action-arrow">›</div>
     </div>
