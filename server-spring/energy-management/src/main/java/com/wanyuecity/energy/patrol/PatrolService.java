@@ -755,8 +755,10 @@ public class PatrolService {
         String statusFilter = "open".equals(value) || !List.of("today", "3d", "7d").contains(value)
                 ? "AND i.status IN ('ASSIGNED','RECTIFYING','REVIEWING') " : "AND i.status<>'UNASSIGNED' ";
         List<Map<String, Object>> issues = jdbc.queryForList("SELECT i.id,i.issue_no AS issueNo,i.point_name AS pointName,i.area,i.floor,i.category,i.urgency,"
-                + "i.description,i.status,i.due_at AS dueAt,i.submitted_at AS submittedAt,i.feedback_token AS feedbackToken,"
-                + "CASE WHEN i.due_at IS NOT NULL AND i.due_at<NOW() THEN 1 ELSE 0 END AS overdue "
+                + "i.description,i.status,i.due_at AS dueAt,i.rectified_at AS rectifiedAt,i.submitted_at AS submittedAt,i.feedback_token AS feedbackToken,"
+                + "CASE WHEN i.due_at IS NULL THEN 0 "
+                + "WHEN i.status='CLOSED' THEN CASE WHEN i.rectified_at IS NOT NULL AND i.rectified_at<=i.due_at THEN 0 ELSE 1 END "
+                + "WHEN i.due_at<NOW() THEN 1 ELSE 0 END AS overdue "
                 + "FROM patrol_issue i WHERE i.department_id=? " + statusFilter + dateFilter + "ORDER BY overdue DESC,i.created_at ASC", department.get("id"));
         Long pending = jdbc.queryForObject("SELECT COUNT(*) FROM patrol_issue WHERE department_id=? AND status IN ('ASSIGNED','RECTIFYING','REVIEWING')", Long.class, department.get("id"));
         Long overdue = jdbc.queryForObject("SELECT COUNT(*) FROM patrol_issue WHERE department_id=? AND status IN ('ASSIGNED','RECTIFYING','REVIEWING') AND due_at<NOW()", Long.class, department.get("id"));
