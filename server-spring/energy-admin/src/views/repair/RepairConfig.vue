@@ -88,20 +88,33 @@
           </el-table>
         </el-tab-pane>
 
-        <!-- 报修入口二维码 -->
-        <el-tab-pane label="入口二维码" name="qr">
+        <!-- 公共区域码 -->
+        <el-tab-pane label="公共区域码" name="qr">
+          <el-alert type="info" :closable="false" style="margin-bottom: 12px">
+            <template #title>
+              铺位报修无需单独发码：现有铺位码（/operation/stall/xxx）落地页已内置「我要报修」入口。
+              这里只生成按楼层的公共区域码，供保洁、保安、顾客在公共区域扫码报修。
+            </template>
+          </el-alert>
           <el-row :gutter="12" class="toolbar">
-            <el-col :span="5"><el-input v-model="qrStallId" placeholder="铺位 ID（可空）" clearable /></el-col>
-            <el-col :span="5"><el-input v-model="qrDeptId" placeholder="部门 ID（可空）" clearable /></el-col>
             <el-col :span="8">
-              <el-button type="primary" :loading="qrLoading" @click="genQr">生成预览</el-button>
-              <el-button :disabled="!qrUrl" @click="downloadQr">下载 PNG</el-button>
+              <el-button @click="openBatchExport">去导出铺位二维码</el-button>
+              <el-button @click="openEntry">打开通用入口页</el-button>
+              <el-button type="primary" :loading="qrLoading" @click="loadQrOptions">刷新楼层</el-button>
             </el-col>
           </el-row>
-          <div class="qr-preview">
-            <img v-if="qrUrl" :src="qrUrl" alt="报修入口二维码" />
-            <span v-else class="empty-tip">输入铺位/部门后生成，扫码直达 /repair/submit</span>
-          </div>
+          <el-table :data="floors" v-loading="qrLoading" stripe>
+            <el-table-column prop="floor" label="楼层" width="160" />
+            <el-table-column label="扫码入口地址" show-overflow-tooltip>
+              <template #default="{ row }">{{ origin }}/repair/submit?floor={{ row.floor }}</template>
+            </el-table-column>
+            <el-table-column label="操作" width="150" fixed="right">
+              <template #default="{ row }">
+                <el-button link type="primary" @click="downloadFloorQr(row.floor)">下载二维码</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+          <div v-if="!qrLoading && floors.length === 0" class="empty-tip">暂无楼层数据，请先在铺位管理中维护楼层</div>
         </el-tab-pane>
       </el-tabs>
     </el-card>
@@ -178,8 +191,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { useRouter } from 'vue-router'
 import { repairApi } from '@/api/repair'
 import { useUserStore } from '@/stores/user'
 
@@ -298,45 +312,47 @@ async function removeLocation(row: any) {
   await loadAll()
 }
 
-// ============ 入口二维码 ============
-const qrStallId = ref('')
-const qrDeptId = ref('')
-const qrUrl = ref('')
+// ============ 公共区域码（按楼层） ============
+const router = useRouter()
+const origin = window.location.origin
+const floors = ref<Array<{ floor: string }>>([])
 const qrLoading = ref(false)
 
-async function genQr() {
+async function loadQrOptions() {
   qrLoading.value = true
   try {
-    if (qrUrl.value) { URL.revokeObjectURL(qrUrl.value); qrUrl.value = '' }
-    const params: any = {}
-    if (qrStallId.value) params.stallId = Number(qrStallId.value)
-    if (qrDeptId.value) params.deptId = Number(qrDeptId.value)
-    const blob = await repairApi.entryQr(params)
-    qrUrl.value = URL.createObjectURL(blob as Blob)
+    const data = await repairApi.entryOptions()
+    floors.value = (data?.floors || []).map((f: string) => ({ floor: f }))
   } catch (e: any) {
-    ElMessage.error(e?.message || '生成失败')
+    ElMessage.error(e?.message || '楼层加载失败')
   } finally {
     qrLoading.value = false
   }
 }
 
-function downloadQr() {
-  if (!qrUrl.value) return
-  const a = document.createElement('a')
-  a.href = qrUrl.value
-  a.download = `报修入口_${qrStallId.value || 'all'}_${qrDeptId.value || 'all'}.png`
-  a.click()
+async function downloadFloorQr(floor: string) {
+  try {
+    const blob = await repairApi.floorQr(floor)
+    const url = URL.createObjectURL(blob as Blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `报修入口_${floor}.png`
+    a.click()
+    URL.revokeObjectURL(url)
+  } catch (e: any) {
+    ElMessage.error(e?.message || '二维码生成失败')
+  }
 }
 
-onMounted(loadAll)
-onBeforeUnmount(() => { if (qrUrl.value) URL.revokeObjectURL(qrUrl.value) })
+function openBatchExport() { router.push('/qr-batch-export') }
+function openEntry() { window.open('/repair/submit', '_blank') }
+
+onMounted(() => { loadAll(); loadQrOptions() })
 </script>
 
 <style scoped>
 .header { display: flex; justify-content: space-between; align-items: baseline; }
 .header .tip { color: #909399; font-size: 12px; }
 .toolbar { margin-bottom: 12px; }
-.qr-preview { display: flex; align-items: center; justify-content: center; min-height: 320px; }
-.qr-preview img { width: 320px; height: 320px; border: 1px solid #ebeef5; }
-.empty-tip { color: #909399; font-size: 13px; }
+.empty-tip { color: #909399; font-size: 13px; margin-top: 8px; }
 </style>

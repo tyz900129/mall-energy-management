@@ -18,7 +18,8 @@ import org.springframework.web.bind.annotation.*;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.util.ArrayList;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /** 报修配置管理：教学视频规则、关键词词典、自定义位置。 */
@@ -93,21 +94,16 @@ public class RepairConfigController {
     // ============ 报修入口二维码 ============
 
     /**
-     * 生成免登录报修入口二维码 PNG。
-     * 可带 stallId / deptId，扫码后提交页自动带入位置/部门。
+     * 生成按楼层的公共区域报修码 PNG（无铺位码人员扫码入口）。
+     * 铺位报修入口复用现有铺位码（/operation/stall/{token}），不在此生成。
      */
-    @GetMapping("/entry-qr")
+    @GetMapping("/floor-qr")
     @PreAuthorize("hasAuthority('repair.config.view')")
-    public void entryQr(@RequestParam(required = false) Long stallId,
-                        @RequestParam(required = false) Long deptId,
-                        HttpServletResponse response) throws IOException {
-        StringBuilder url = new StringBuilder(publicBaseUrl.replaceAll("/+$", "")).append("/repair/submit");
-        List<String> params = new ArrayList<>();
-        if (stallId != null) params.add("stallId=" + stallId);
-        if (deptId != null) params.add("deptId=" + deptId);
-        if (!params.isEmpty()) url.append("?").append(String.join("&", params));
+    public void floorQr(@RequestParam String floor, HttpServletResponse response) throws IOException {
+        String url = publicBaseUrl.replaceAll("/+$", "") + "/repair/submit?floor="
+                + URLEncoder.encode(floor, StandardCharsets.UTF_8);
         try {
-            BitMatrix matrix = new QRCodeWriter().encode(url.toString(), BarcodeFormat.QR_CODE, 520, 520);
+            BitMatrix matrix = new QRCodeWriter().encode(url, BarcodeFormat.QR_CODE, 520, 520);
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             MatrixToImageWriter.writeToStream(matrix, "PNG", out);
             response.setContentType("image/png");

@@ -9,10 +9,12 @@ import com.wanyuecity.energy.repair.mapper.RepairCustomLocationMapper;
 import com.wanyuecity.energy.repair.mapper.RepairKeywordDictMapper;
 import com.wanyuecity.energy.repair.mapper.RepairVideoRuleMapper;
 import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
 
 /** 报修配置：教学视频规则、关键词词典、自定义位置。 */
 @Service
@@ -22,6 +24,17 @@ public class RepairConfigService {
     private final RepairVideoRuleMapper videoRuleMapper;
     private final RepairKeywordDictMapper keywordDictMapper;
     private final RepairCustomLocationMapper customLocationMapper;
+    private final JdbcTemplate jdbc;
+
+    /** 通用入口选项：楼层（取自铺位）+ 启用的自定义位置。 */
+    public Map<String, Object> entryOptions() {
+        List<String> floors = jdbc.queryForList(
+                "SELECT DISTINCT floor_name FROM stall WHERE status<>'DECOMMISSIONED' AND floor_name IS NOT NULL AND floor_name<>'' ORDER BY floor_name",
+                String.class);
+        List<RepairCustomLocation> locations = customLocationMapper.selectList(
+                new QueryWrapper<RepairCustomLocation>().eq("enabled", 1).orderByAsc("sort").orderByDesc("id"));
+        return Map.of("floors", floors, "locations", locations);
+    }
 
     // ============ 教学视频规则 ============
 

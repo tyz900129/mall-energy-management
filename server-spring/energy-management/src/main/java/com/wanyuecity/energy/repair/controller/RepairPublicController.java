@@ -1,6 +1,7 @@
 package com.wanyuecity.energy.repair.controller;
 
 import com.wanyuecity.energy.core.ApiResponse;
+import com.wanyuecity.energy.repair.service.RepairConfigService;
 import com.wanyuecity.energy.repair.service.RepairTicketService;
 import com.wanyuecity.energy.repair.service.dto.RepairCloseRequest;
 import com.wanyuecity.energy.repair.service.dto.RepairSubmitRequest;
@@ -17,6 +18,13 @@ import java.util.Map;
 public class RepairPublicController {
 
     private final RepairTicketService service;
+    private final RepairConfigService configService;
+
+    /** 通用入口选项：楼层 + 自定义位置（无铺位码人员使用）。 */
+    @GetMapping("/entry-options")
+    public ApiResponse<Map<String, Object>> entryOptions() {
+        return ApiResponse.ok(configService.entryOptions());
+    }
 
     /** 提交前预检：返回匹配视频 + 危险关键词。 */
     @PostMapping("/pre-check")

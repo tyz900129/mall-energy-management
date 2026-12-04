@@ -15,6 +15,14 @@
         </template>
       </el-alert>
 
+      <!-- 复用现有铺位码扫码带入 -->
+      <el-alert v-if="stallContext" type="success" :closable="false" style="margin-bottom: 16px">
+        <template #title>
+          📍 {{ stallContext.floorName }} - {{ stallContext.stallCode }} {{ stallContext.merchantName }}
+        </template>
+      </el-alert>
+      <el-alert v-if="tokenInvalid" type="error" :closable="false" title="二维码无效或铺位已停用" style="margin-bottom: 16px" />
+
       <el-form :model="form" label-position="top" @submit.prevent="onSubmit">
         <el-form-item label="问题简述" required>
           <el-input v-model="form.title" placeholder="例如：B1 空调不制冷" maxlength="60" show-word-limit />
@@ -69,9 +77,25 @@
           <el-input v-model="form.submitterPhone" placeholder="方便联系的手机号" />
         </el-form-item>
 
-        <el-form-item v-if="!merchantContext" label="位置（如非铺位）">
-          <el-input v-model="form.locationText" placeholder="例如：室外停车场、卸货平台" />
-        </el-form-item>
+        <!-- 无铺位码人员：通用入口，选楼层 + 位置 -->
+        <template v-if="!merchantContext && !stallContext">
+          <el-form-item label="楼层" required>
+            <el-select v-model="form.floorName" placeholder="请选择楼层" filterable style="width: 100%">
+              <el-option v-for="f in floors" :key="f" :value="f" :label="f" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="位置">
+            <el-select v-model="form.customLocationId" placeholder="选择公共区域位置（可空）" clearable style="width: 100%">
+              <el-option
+                v-for="l in locations" :key="l.id" :value="l.id"
+                :label="l.floorName ? `${l.floorName} ${l.name}` : l.name"
+              />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="位置补充">
+            <el-input v-model="form.locationText" placeholder="例如：室外停车场、卸货平台、卫生间" />
+          </el-form-item>
+        </template>
 
         <el-button type="primary" size="large" style="width: 100%" :loading="submitting" @click="onSubmit">
           提交报修
@@ -96,11 +120,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import { Tools, WarningFilled, Plus } from '@element-plus/icons-vue'
 import { useRoute } from 'vue-router'
 import { repairApi } from '@/api/repair'
+import { operationMerchantApi } from '@/api/operation'
 
 const route = useRoute()
 const uploadUrl = '/api/v1/upload?fieldCode=repair'
@@ -111,7 +136,16 @@ const form = reactive({
   submitterName: '',
   submitterPhone: '',
   locationText: '',
+  floorName: '',
+  customLocationId: null as number | null,
 })
+
+// 铺位码 / 通用入口上下文
+const stallToken = computed(() => (route.query.token as string) || '')
+const stallContext = ref<any>(null)
+const tokenInvalid = ref(false)
+const floors = ref<string[]>([])
+const locations = ref<any[]>([])
 
 const fileList = ref<any[]>([])
 const photoUrls = ref<string[]>([])
@@ -160,6 +194,26 @@ function onUploadRemove(_f: any, fl: any[]) {
   photoUrls.value = fl.map((f: any) => f.response?.url).filter(Boolean)
 }
 
+onMounted(async () => {
+  if (stallToken.value) {
+    try {
+      stallContext.value = await operationMerchantApi.publicStall(stallToken.value)
+    } catch {
+      tokenInvalid.value = true
+    }
+    return
+  }
+  if (merchantContext.value) return
+  // 通用入口：楼层来自预置参数（公共区域码）或下拉选择
+  const presetFloor = (route.query.floor as string) || ''
+  if (presetFloor) form.floorName = presetFloor
+  try {
+    const data = await repairApi.entryOptions()
+    floors.value = data?.floors || []
+    locations.value = data?.locations || []
+  } catch { /* silent */ }
+})
+
 async function onSubmit() {
   if (!form.title.trim() || !form.description.trim()) {
     ElMessage.warning('请填写问题简述和描述')
@@ -167,6 +221,10 @@ async function onSubmit() {
   }
   if (!form.submitterName.trim() || !form.submitterPhone.trim()) {
     ElMessage.warning('请填写报修人姓名和电话')
+    return
+  }
+  if (!merchantContext.value && !stallContext.value && !form.floorName) {
+    ElMessage.warning('请选择楼层')
     return
   }
 
@@ -191,10 +249,12 @@ async function onSubmit() {
       ...form,
       photoUrls: photoUrls.value,
       merchantId: merchantContext.value?.merchantId,
-      floorName: merchantContext.value?.floorName,
-      stallId: route.query.stallId ? Number(route.query.stallId) : undefined,
+      floorName: stallContext.value?.floorName || merchantContext.value?.floorName || form.floorName || undefined,
+      stallId: stallContext.value?.stallId
+        ?? (route.query.stallId ? Number(route.query.stallId) : undefined),
       deptId: route.query.deptId ? Number(route.query.deptId) : undefined,
-      submitSource: merchantContext.value ? 'MERCHANT_QR' : 'PUBLIC',
+      customLocationId: form.customLocationId || undefined,
+      submitSource: stallToken.value ? 'STALL_QR' : merchantContext.value ? 'MERCHANT_QR' : 'PUBLIC',
       dangerAcknowledged: isDanger.value,
     }
     const data = await repairApi.submit(payload)

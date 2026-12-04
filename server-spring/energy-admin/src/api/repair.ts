@@ -38,7 +38,8 @@ export const repairApi = {
   createLocation: (data: any) => http.post('/api/v1/repair/config/locations', data) as any,
   updateLocation: (id: number, data: any) => http.put(`/api/v1/repair/config/locations/${id}`, data) as any,
   deleteLocation: (id: number) => http.delete(`/api/v1/repair/config/locations/${id}`) as any,
-  entryQr: (params: any) => http.get('/api/v1/repair/config/entry-qr', { params, responseType: 'blob' }) as any,
+  entryOptions: () => http.get('/api/v1/repair/public/entry-options') as any,
+  floorQr: (floor: string) => http.get('/api/v1/repair/config/floor-qr', { params: { floor }, responseType: 'blob' }) as any,
 
   // 统计
   statsSummary: (params: any) => httpGet('/api/v1/repair/stats/summary', params),

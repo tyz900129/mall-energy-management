@@ -13,6 +13,7 @@ const routes = [
   { path: '/warehouse/rectify/:token', name: 'QrRectify', component: () => import('@/views/QrRectify.vue'), meta: { public: true, title: '整改提交' } },
   { path: '/merchant-power/check', name: 'MerchantPowerCheck', component: () => import('@/views/MerchantPowerCheck.vue'), meta: { public: true, title: '商户用电安全检查' } },
   { path: '/repair/submit', name: 'RepairSubmit', component: () => import('@/views/repair/RepairSubmit.vue'), meta: { public: true, title: '我要报修' } },
+  { path: '/repair/entry', name: 'RepairEntry', component: () => import('@/views/repair/RepairSubmit.vue'), meta: { public: true, title: '我要报修' } },
   { path: '/operation/accountability/:id/print', name: 'OperationAccountabilityPrint', component: () => import('@/views/OperationAccountabilityPrint.vue'), meta: { title: '打印追责单', permission:'operation.accountability.view' } },
   { path: '/patrol/entry', name: 'PatrolEntry', component: () => import('@/views/PatrolEntry.vue'), meta: { public: true, title: '今日巡场', identityPermission: 'patrol.submit' } },
   { path: '/patrol/form', name: 'PatrolForm', component: () => import('@/views/PatrolForm.vue'), meta: { public: true, title: '点位巡检', identityPermission: 'patrol.submit' } },
