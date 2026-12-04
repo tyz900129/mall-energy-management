@@ -37,9 +37,17 @@
           </template>
         </el-table-column>
         <el-table-column prop="createdAt" label="提交时间" width="160" />
-        <el-table-column label="操作" width="120" fixed="right">
+        <el-table-column label="操作" width="220" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" size="small" @click="showDetail(row)">详情</el-button>
+            <el-button
+              v-if="can('repair.accept') && !row.arrivedAt && (row.status === 'accepted' || row.status === 'processing')"
+              link type="success" size="small" @click="arrive(row)"
+            >签到</el-button>
+            <el-button
+              v-if="can('repair.reject') && row.status !== 'closed'"
+              link type="danger" size="small" @click="reject(row)"
+            >驳回</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -64,6 +72,7 @@
         <el-descriptions-item label="状态">
           <el-tag :type="statusType(current.status)">{{ statusText(current.status) }}</el-tag>
         </el-descriptions-item>
+        <el-descriptions-item v-if="current.arrivedAt" label="到场时间">{{ current.arrivedAt }}</el-descriptions-item>
         <el-descriptions-item v-if="current.resolution" label="处理结果">{{ current.resolution }}</el-descriptions-item>
       </el-descriptions>
     </el-drawer>
@@ -72,7 +81,12 @@
 
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { repairApi } from '@/api/repair'
+import { useUserStore } from '@/stores/user'
+
+const userStore = useUserStore()
+const can = (code: string) => userStore.hasPermission(code)
 
 const loading = ref(false)
 const list = ref<any[]>([])
@@ -108,6 +122,32 @@ async function load() {
 function showDetail(row: any) {
   current.value = row
   drawer.value = true
+}
+
+async function arrive(row: any) {
+  try {
+    await repairApi.arrive(row.id)
+    ElMessage.success('已签到')
+    await load()
+  } catch (e: any) {
+    ElMessage.error(e?.message || '签到失败')
+  }
+}
+
+async function reject(row: any) {
+  try {
+    const { value } = await ElMessageBox.prompt('请输入驳回原因（可留空）', '驳回工单', {
+      inputPlaceholder: '如：位置描述不清、重复报修',
+      confirmButtonText: '确定驳回',
+      cancelButtonText: '取消',
+    })
+    await repairApi.reject(row.id, { reason: value || '' })
+    ElMessage.success('已驳回，工单回到待抢单')
+    await load()
+  } catch (e: any) {
+    if (e === 'cancel' || e === 'close') return
+    ElMessage.error(e?.message || '驳回失败')
+  }
 }
 
 onMounted(load)

@@ -3,6 +3,7 @@ package com.wanyuecity.energy.repair.controller;
 import com.wanyuecity.energy.core.ApiResponse;
 import com.wanyuecity.energy.repair.service.RepairTicketService;
 import com.wanyuecity.energy.repair.service.dto.RepairCloseRequest;
+import com.wanyuecity.energy.repair.service.dto.RepairRejectRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -99,6 +100,22 @@ public class RepairTicketController {
     @PreAuthorize("hasAuthority('repair.accept')")
     public ApiResponse<Void> start(@PathVariable Long id) {
         service.start(id, currentUserId(), currentUserName());
+        return ApiResponse.ok(null);
+    }
+
+    /** 到场签到。 */
+    @PostMapping("/{id}/arrive")
+    @PreAuthorize("hasAuthority('repair.accept')")
+    public ApiResponse<Void> arrive(@PathVariable Long id) {
+        service.arrive(id, currentUserId(), currentUserName());
+        return ApiResponse.ok(null);
+    }
+
+    /** 驳回：退回待抢单池。 */
+    @PostMapping("/{id}/reject")
+    @PreAuthorize("hasAuthority('repair.reject')")
+    public ApiResponse<Void> reject(@PathVariable Long id, @RequestBody(required = false) RepairRejectRequest req) {
+        service.reject(id, req == null ? null : req.getReason(), currentUserId(), currentUserName());
         return ApiResponse.ok(null);
     }
 

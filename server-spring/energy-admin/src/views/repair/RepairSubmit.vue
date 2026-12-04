@@ -192,6 +192,8 @@ async function onSubmit() {
       photoUrls: photoUrls.value,
       merchantId: merchantContext.value?.merchantId,
       floorName: merchantContext.value?.floorName,
+      stallId: route.query.stallId ? Number(route.query.stallId) : undefined,
+      deptId: route.query.deptId ? Number(route.query.deptId) : undefined,
       submitSource: merchantContext.value ? 'MERCHANT_QR' : 'PUBLIC',
       dangerAcknowledged: isDanger.value,
     }

@@ -199,6 +199,49 @@ public class RepairTicketService {
         writeLog(ticketId, "accept", "assigned", "accepted", userId, userName, "接单", null);
     }
 
+    /** 到场签到：仅当前指派人，accepted/processing 状态可签到一次。 */
+    @Transactional
+    public void arrive(Long ticketId, Long userId, String userName) {
+        RepairTicket t = ticketMapper.selectById(ticketId);
+        if (t == null) throw new IllegalArgumentException("工单不存在");
+        if (userId == null || !userId.equals(t.getAssigneeUserId())) {
+            throw new IllegalStateException("非当前指派人，无法签到");
+        }
+        if (!List.of("accepted", "processing").contains(t.getStatus())) {
+            throw new IllegalStateException("工单状态不允许签到");
+        }
+        if (t.getArrivedAt() != null) throw new IllegalStateException("已签到，无需重复操作");
+        t.setArrivedAt(LocalDateTime.now());
+        ticketMapper.updateById(t);
+        writeLog(ticketId, "arrive", t.getStatus(), t.getStatus(), userId, userName, "到场签到", null);
+    }
+
+    /** 驳回：干部把工单退回待抢单池，清空指派与过程时间。 */
+    @Transactional
+    public void reject(Long ticketId, String reason, Long userId, String userName) {
+        RepairTicket t = ticketMapper.selectById(ticketId);
+        if (t == null) throw new IllegalArgumentException("工单不存在");
+        if ("closed".equals(t.getStatus())) throw new IllegalStateException("已完成工单不能驳回");
+        String from = t.getStatus();
+        UpdateWrapper<RepairTicket> uw = new UpdateWrapper<RepairTicket>()
+                .eq("id", ticketId)
+                .eq("status", from)
+                .set("status", "pending")
+                .set("assignee_user_id", null)
+                .set("assigned_by", null)
+                .set("assigned_at", null)
+                .set("accepted_at", null)
+                .set("started_at", null)
+                .set("arrived_at", null);
+        if (ticketMapper.update(null, uw) == 0) {
+            throw new IllegalStateException("工单状态已变化，请刷新后重试");
+        }
+        String note = reason == null || reason.isBlank() ? "驳回回到待抢单" : reason.trim();
+        writeLog(ticketId, "reject", from, "pending", userId, userName, note, null);
+        notificationService.notifyConfiguredEvent("REPAIR_REJECTED",
+                String.format("↩️ #%s 被 %s 驳回回到待抢单：%s", t.getTicketNo(), userName, note));
+    }
+
     /** 开始处理。 */
     @Transactional
     public void start(Long ticketId, Long userId, String userName) {

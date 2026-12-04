@@ -120,7 +120,8 @@ const routes = [
       // 报修管理
       { path: 'repair/dashboard', name: 'RepairDashboard', component: () => import('@/views/repair/RepairDashboard.vue'), meta: { title: '维修工作台', permission:'repair.view' } },
       { path: 'repair/tickets', name: 'RepairTickets', component: () => import('@/views/repair/RepairTickets.vue'), meta: { title: '报修工单', permission:'repair.view' } },
-      { path: 'repair/stats', name: 'RepairStats', component: () => import('@/views/repair/RepairStats.vue'), meta: { title: '维修数据仪表盘', permission:'repair.stats.view' } }
+      { path: 'repair/stats', name: 'RepairStats', component: () => import('@/views/repair/RepairStats.vue'), meta: { title: '维修数据仪表盘', permission:'repair.stats.view' } },
+      { path: 'repair/config', name: 'RepairConfig', component: () => import('@/views/repair/RepairConfig.vue'), meta: { title: '报修配置', permission:'repair.config.view' } }
     ]
   },
   { path: '/:pathMatch(.*)*', redirect: '/' }

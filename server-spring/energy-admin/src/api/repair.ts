@@ -21,7 +21,24 @@ export const repairApi = {
   assign: (id: number, data: any) => http.post(`/api/v1/repair/tickets/${id}/assign`, data) as any,
   accept: (id: number) => http.post(`/api/v1/repair/tickets/${id}/accept`) as any,
   start: (id: number) => http.post(`/api/v1/repair/tickets/${id}/start`) as any,
+  arrive: (id: number) => http.post(`/api/v1/repair/tickets/${id}/arrive`) as any,
+  reject: (id: number, data: any) => http.post(`/api/v1/repair/tickets/${id}/reject`, data) as any,
   close: (id: number, data: any) => http.post(`/api/v1/repair/tickets/${id}/close`, data) as any,
+
+  // 配置管理
+  configVideoRules: () => http.get('/api/v1/repair/config/video-rules') as any,
+  createVideoRule: (data: any) => http.post('/api/v1/repair/config/video-rules', data) as any,
+  updateVideoRule: (id: number, data: any) => http.put(`/api/v1/repair/config/video-rules/${id}`, data) as any,
+  deleteVideoRule: (id: number) => http.delete(`/api/v1/repair/config/video-rules/${id}`) as any,
+  configKeywords: () => http.get('/api/v1/repair/config/keywords') as any,
+  createKeyword: (data: any) => http.post('/api/v1/repair/config/keywords', data) as any,
+  updateKeyword: (id: number, data: any) => http.put(`/api/v1/repair/config/keywords/${id}`, data) as any,
+  deleteKeyword: (id: number) => http.delete(`/api/v1/repair/config/keywords/${id}`) as any,
+  configLocations: () => http.get('/api/v1/repair/config/locations') as any,
+  createLocation: (data: any) => http.post('/api/v1/repair/config/locations', data) as any,
+  updateLocation: (id: number, data: any) => http.put(`/api/v1/repair/config/locations/${id}`, data) as any,
+  deleteLocation: (id: number) => http.delete(`/api/v1/repair/config/locations/${id}`) as any,
+  entryQr: (params: any) => http.get('/api/v1/repair/config/entry-qr', { params, responseType: 'blob' }) as any,
 
   // 统计
   statsSummary: (params: any) => httpGet('/api/v1/repair/stats/summary', params),

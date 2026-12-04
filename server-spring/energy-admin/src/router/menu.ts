@@ -102,7 +102,8 @@ export const MENU_GROUPS: MenuGroup[] = [
     items: [
       { path: '/repair/dashboard', title: '维修工作台', permission: 'repair.view' },
       { path: '/repair/tickets', title: '报修工单', permission: 'repair.view' },
-      { path: '/repair/stats', title: '维修数据仪表盘', permission: 'repair.stats.view' }
+      { path: '/repair/stats', title: '维修数据仪表盘', permission: 'repair.stats.view' },
+      { path: '/repair/config', title: '报修配置', permission: 'repair.config.view' }
     ]
   },
   {
