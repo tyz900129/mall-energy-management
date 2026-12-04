@@ -126,7 +126,15 @@
           <el-input v-model="videoForm.keyword" placeholder="问题描述命中该词时推荐此视频" />
         </el-form-item>
         <el-form-item label="视频标题" required><el-input v-model="videoForm.title" /></el-form-item>
-        <el-form-item label="视频地址" required><el-input v-model="videoForm.videoUrl" placeholder="/videos/xxx.mp4 或完整 URL" /></el-form-item>
+        <el-form-item label="上传视频">
+          <el-upload :show-file-list="false" :http-request="uploadVideoFile" accept="video/mp4,video/webm,video/quicktime">
+            <el-button :loading="videoUploading">选择视频并上传</el-button>
+          </el-upload>
+          <span v-if="videoForm.videoUrl" class="uploaded-tip">{{ videoForm.videoUrl }}</span>
+        </el-form-item>
+        <el-form-item label="视频地址" required>
+          <el-input v-model="videoForm.videoUrl" placeholder="上传后自动填入，也可粘贴外链" />
+        </el-form-item>
         <el-form-item label="封面地址"><el-input v-model="videoForm.thumbnailUrl" /></el-form-item>
         <el-form-item label="分类">
           <el-select v-model="videoForm.category" style="width:160px">
@@ -208,6 +216,22 @@ const keywords = ref<any[]>([])
 const locations = ref<any[]>([])
 
 const videoDialog = ref(false)
+const videoUploading = ref(false)
+
+async function uploadVideoFile(opt: any) {
+  const fd = new FormData()
+  fd.append('file', opt.file)
+  videoUploading.value = true
+  try {
+    const res = await repairApi.uploadVideo(fd)
+    videoForm.videoUrl = res.url
+    ElMessage.success('视频已上传')
+  } catch (e: any) {
+    ElMessage.error(e?.message || '视频上传失败')
+  } finally {
+    videoUploading.value = false
+  }
+}
 const keywordDialog = ref(false)
 const locationDialog = ref(false)
 
@@ -355,4 +379,5 @@ onMounted(() => { loadAll(); loadQrOptions() })
 .header .tip { color: #909399; font-size: 12px; }
 .toolbar { margin-bottom: 12px; }
 .empty-tip { color: #909399; font-size: 13px; margin-top: 8px; }
+.uploaded-tip { margin-left: 10px; font-size: 12px; color: #67c23a; }
 </style>

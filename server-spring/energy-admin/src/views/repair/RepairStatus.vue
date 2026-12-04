@@ -2,13 +2,9 @@
   <div class="repair-status">
     <el-card shadow="never">
       <template #header>
-        <div class="title">
-          <span>🛠️ 报修进度与排队</span>
-          <span class="refresh">{{ secondsAgo }} 秒前更新</span>
-        </div>
+        <div class="title">🛠️ 报修进度查询</div>
       </template>
 
-      <!-- 查询自己的工单 -->
       <el-form :inline="true" class="track-form" @submit.prevent="doTrack">
         <el-form-item label="工单号">
           <el-input v-model="trackNo" placeholder="请输入工单号" clearable style="width: 190px" />
@@ -17,7 +13,7 @@
           <el-input v-model="phoneLast4" maxlength="4" clearable style="width: 110px" />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" :loading="tracking" @click="doTrack">查询我的进度</el-button>
+          <el-button type="primary" :loading="tracking" @click="doTrack">查询</el-button>
         </el-form-item>
       </el-form>
 
@@ -34,96 +30,23 @@
             {{ actionText(x.action, x.status) }}<span v-if="x.operatorMasked"> · {{ x.operatorMasked }}</span>
           </el-timeline-item>
         </el-timeline>
-        <el-divider />
       </template>
-
-      <!-- 实时排队看板 -->
-      <el-row :gutter="12" class="stats">
-        <el-col :span="8">
-          <div class="stat"><b>{{ board.waitingCount || 0 }}</b><span>待维修</span></div>
-        </el-col>
-        <el-col :span="8">
-          <div class="stat"><b>{{ board.processingCount || 0 }}</b><span>处理中</span></div>
-        </el-col>
-        <el-col :span="8">
-          <div class="stat"><b>{{ onlineCount }}</b><span>在岗维修</span></div>
-        </el-col>
-      </el-row>
-
-      <div class="section-title">待维修队列（按提交先后）</div>
-      <div v-if="board.waiting && board.waiting.length" class="queue">
-        <span
-          v-for="(w, i) in board.waiting"
-          :key="w.ticketNo"
-          class="queue-item"
-          :class="{ mine: myTrack && w.ticketNo === myTrack.ticketNo }"
-        >
-          {{ i + 1 }}. #{{ w.ticketNo }}<em>{{ w.waitingMin }}′</em>
-        </span>
-      </div>
-      <el-empty v-else description="暂无待维修工单" :image-size="60" />
-
-      <div class="section-title">在岗维修工处理中</div>
-      <div v-if="board.processing && board.processing.length" class="processing">
-        <div v-for="p in board.processing" :key="p.ticketNo" class="proc-item">
-          <span class="who">{{ p.assigneeMasked || '维修员' }}</span>
-          <span class="arrow">→</span>
-          <span class="no">#{{ p.ticketNo }}</span>
-        </div>
-      </div>
-      <el-empty v-else description="暂无处理中工单" :image-size="60" />
-
-      <div class="tip">排队数据每 5 秒自动刷新，仅供现场参考。</div>
+      <el-empty v-else description="输入工单号和手机号后 4 位查询进度" :image-size="80" />
     </el-card>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useRoute } from 'vue-router'
 import { repairApi } from '@/api/repair'
 
 const route = useRoute()
-const board = ref<any>({})
 const trackNo = ref((route.query.ticketNo as string) || '')
 const phoneLast4 = ref((route.query.phoneLast4 as string) || '')
 const myTrack = ref<any>(null)
 const tracking = ref(false)
-const secondsAgo = ref(0)
-
-const onlineCount = computed(() => {
-  const set = new Set<string>()
-  ;(board.value.processing || []).forEach((p: any) => { if (p.assigneeMasked) set.add(p.assigneeMasked) })
-  return set.size
-})
-
-let pollTimer: any = null
-let tickTimer: any = null
-let lastLoadedAt = 0
-
-async function loadBoard() {
-  try {
-    board.value = await repairApi.board()
-    lastLoadedAt = Date.now()
-    secondsAgo.value = 0
-  } catch { /* silent */ }
-}
-
-function startPolling() {
-  loadBoard()
-  pollTimer = setInterval(() => {
-    if (document.visibilityState === 'visible') loadBoard()
-  }, 5000)
-  tickTimer = setInterval(() => {
-    if (lastLoadedAt) secondsAgo.value = Math.floor((Date.now() - lastLoadedAt) / 1000)
-  }, 1000)
-}
-
-function stopPolling() {
-  if (pollTimer) clearInterval(pollTimer)
-  if (tickTimer) clearInterval(tickTimer)
-}
 
 async function doTrack() {
   if (!trackNo.value.trim()) { ElMessage.warning('请输入工单号'); return }
@@ -155,31 +78,13 @@ function actionText(action: string, status?: string) {
 }
 
 onMounted(() => {
-  startPolling()
   if (trackNo.value && phoneLast4.value) doTrack()
 })
-onUnmounted(stopPolling)
 </script>
 
 <style scoped>
-.repair-status { max-width: 720px; margin: 0 auto; padding: 16px; }
-.title { display: flex; justify-content: space-between; align-items: center; font-size: 16px; font-weight: 600; }
-.refresh { font-size: 12px; color: #909399; font-weight: 400; }
-.track-form { margin-bottom: 4px; }
+.repair-status { max-width: 640px; margin: 0 auto; padding: 16px; }
+.title { font-size: 16px; font-weight: 600; }
+.track-form { margin-bottom: 8px; }
 .timeline { padding-left: 4px; }
-.stats { margin: 8px 0 16px; }
-.stat { background: #f5f7fa; border-radius: 6px; padding: 12px 0; text-align: center; }
-.stat b { display: block; font-size: 24px; color: #303133; }
-.stat span { font-size: 12px; color: #909399; }
-.section-title { font-size: 14px; font-weight: 600; margin: 16px 0 8px; }
-.queue { display: flex; flex-wrap: wrap; gap: 8px; }
-.queue-item { font-size: 13px; padding: 6px 10px; background: #f5f7fa; border-radius: 16px; color: #303133; }
-.queue-item em { font-style: normal; color: #e6a23c; margin-left: 6px; font-size: 12px; }
-.queue-item.mine { background: #ecf5ff; color: #409eff; border: 1px solid #b3d8ff; }
-.processing { display: flex; flex-direction: column; gap: 8px; }
-.proc-item { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: #f5f7fa; border-radius: 6px; }
-.proc-item .who { font-weight: 600; color: #303133; }
-.proc-item .arrow { color: #c0c4cc; }
-.proc-item .no { color: #409eff; }
-.tip { margin-top: 16px; font-size: 12px; color: #909399; text-align: center; }
 </style>

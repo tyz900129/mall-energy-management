@@ -38,6 +38,15 @@ public class RepairPublicController {
         return ApiResponse.ok(configService.entryOptions());
     }
 
+    /** 教学视频反馈：是否通过视频解决（true=已解决，不再报修）。 */
+    @PostMapping("/video-feedback")
+    public ApiResponse<Void> videoFeedback(@RequestBody Map<String, Object> body) {
+        Object id = body.get("videoRuleId");
+        configService.recordVideoFeedback(id == null ? null : Long.valueOf(String.valueOf(id)),
+                Boolean.TRUE.equals(body.get("solved")) || "true".equals(String.valueOf(body.get("solved"))));
+        return ApiResponse.ok(null);
+    }
+
     /** 提交前预检：返回匹配视频 + 危险关键词。 */
     @PostMapping("/pre-check")
     public ApiResponse<Map<String, Object>> preCheck(@RequestBody Map<String, String> body) {

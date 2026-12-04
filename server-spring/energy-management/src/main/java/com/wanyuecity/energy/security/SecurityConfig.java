@@ -91,6 +91,7 @@ public class SecurityConfig {
                                 ,"/api/v1/qr-inspection/rectify/*"
                                 ,"/api/v1/repair/public/**"
                                 ,"/api/v1/repair/attachments/*"
+                                ,"/api/v1/repair/videos/*"
                                 ,"/api/v1/upload"
                         ).permitAll()
                         // 旧巡检 H5（免登录，接口内部按 entry_token 校验当日有效性）

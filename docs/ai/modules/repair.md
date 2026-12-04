@@ -28,7 +28,10 @@
 | GET | `/api/v1/repair/dashboard`、`/stats/*` | `repair.stats.view` |
 | CRUD | `/api/v1/repair/config/video-rules`、`/keywords`、`/locations` | 读 `repair.config.view` / 写 `repair.config.manage` |
 | GET | `/api/v1/repair/public/entry-options` | 公开，返回楼层列表 + 启用的自定义位置 |
-| GET | `/api/v1/repair/public/board` | 公开，排队看板：全部待维修单号 + 处理中单号及脱敏维修员 |
+| GET | `/api/v1/repair/public/board` | 公开，排队概况：待维修/处理中数量 + 处理中「脱敏维修员 → 单号」 |
+| POST | `/api/v1/repair/config/video-upload` | `repair.config.manage`，上传教学视频（≤200MB，MP4/WebM/MOV） |
+| GET | `/api/v1/repair/videos/{id}` | 公开，播放教学视频 |
+| POST | `/api/v1/repair/public/video-feedback` | 公开，记录视频是否解决（V121 `repair_video_feedback`） |
 | GET | `/api/v1/repair/public/track?ticketNo=&phoneLast4=` | 公开，查自己进度：状态、排队位次、脱敏姓名、时间线 |
 | GET | `/api/v1/repair/config/floor-qr?floor=` | `repair.config.view`，按楼层生成公共区域报修码 PNG |
 | POST | `/api/v1/upload`、GET `/api/v1/repair/attachments/{id}` | 公开 |
@@ -55,7 +58,9 @@
 
 - 转单 `reassign`、满意度评价、超时升级（`escalation_level` 字段已留）
 - 公共区域码目前单张下载，未做批量 ZIP；通用入口未挂企微工作台菜单
-- 排队看板为 5 秒轮询；在岗维修工按"有处理中工单"口径统计，未接入排班在岗状态
+- 排队概况卡片内嵌在报修表单顶部，10 秒轮询；`/repair/status` 只保留进度查询
+- 教学视频匹配后自动全屏播放，播放后收集「已解决/继续报修」，结果落 `repair_video_feedback`
+- 上传全局上限已调到 200MB（`spring.servlet.multipart`）
 - `repair_custom_location` 目前为空数据，需在「报修配置」页维护
 
 ## 测试

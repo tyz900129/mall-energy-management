@@ -93,6 +93,16 @@ public class RepairConfigService {
         keywordDictMapper.deleteById(id);
     }
 
+    // ============ 视频自助解决反馈 ============
+
+    /** 记录报修人对教学视频的反馈：是否通过视频解决了问题。 */
+    @Transactional
+    public void recordVideoFeedback(Long videoRuleId, boolean solved) {
+        if (videoRuleId == null) throw BizException.badRequest("videoRuleId 不能为空");
+        jdbc.update("INSERT INTO repair_video_feedback(video_rule_id, solved) VALUES(?, ?)",
+                videoRuleId, solved ? 1 : 0);
+    }
+
     // ============ 自定义位置 ============
 
     public List<RepairCustomLocation> listLocations() {

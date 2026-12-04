@@ -34,7 +34,10 @@ public class RepairAttachmentService {
 
     private static final long MAX_BYTES = 10 * 1024 * 1024L;
     private static final Set<String> ALLOWED_MIME = Set.of("image/jpeg", "image/png");
+    private static final long MAX_VIDEO_BYTES = 200L * 1024 * 1024;
+    private static final Set<String> ALLOWED_VIDEO = Set.of("video/mp4", "video/webm", "video/quicktime");
     private static final String BUSINESS_TYPE = "REPAIR";
+    private static final String VIDEO_BUSINESS_TYPE = "REPAIR_VIDEO";
 
     private final AttachmentMapper attachmentMapper;
 
@@ -87,6 +90,58 @@ public class RepairAttachmentService {
         } catch (IOException | NoSuchAlgorithmException e) {
             throw new BizException("failed to store image: " + e.getClass().getSimpleName());
         }
+    }
+
+    /** 教学视频上传：落盘到 upload/yyyy-MM-dd/repair-video/，返回可直接播放的 URL。 */
+    public Map<String, Object> uploadVideo(MultipartFile file) {
+        if (file == null || file.isEmpty()) throw BizException.badRequest("请选择视频文件");
+        if (file.getSize() > MAX_VIDEO_BYTES) throw BizException.badRequest("视频不能超过 200MB");
+        String mime = Optional.ofNullable(file.getContentType()).orElse("");
+        if (!ALLOWED_VIDEO.contains(mime)) throw BizException.badRequest("仅支持 MP4 / WebM / MOV 视频");
+        try {
+            byte[] bytes = file.getBytes();
+            String sha = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+            String ext = mime.equals("video/webm") ? ".webm" : mime.equals("video/quicktime") ? ".mov" : ".mp4";
+            Path root = Path.of(baseDir).toAbsolutePath().normalize();
+            Path dir = root.resolve(LocalDate.now().toString()).resolve("repair-video").normalize();
+            if (!dir.startsWith(root)) throw BizException.badRequest("invalid storage path");
+            Files.createDirectories(dir);
+            String stored = UUID.randomUUID() + ext;
+            Path target = dir.resolve(stored);
+            Files.write(target, bytes);
+            Attachment a = new Attachment();
+            a.setBusinessType(VIDEO_BUSINESS_TYPE);
+            a.setBusinessId(0L);
+            a.setFileType("VIDEO");
+            a.setFileName(safeName(file.getOriginalFilename(), stored));
+            a.setStorageProvider("LOCAL");
+            a.setStoragePath(root.relativize(target).toString());
+            a.setFileSize(file.getSize());
+            a.setMimeType(mime);
+            a.setSha256(sha);
+            a.setPhotoType(VIDEO_BUSINESS_TYPE);
+            a.setUploadedAt(LocalDateTime.now());
+            attachmentMapper.insert(a);
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("url", "/api/v1/repair/videos/" + a.getId());
+            return body;
+        } catch (IOException | NoSuchAlgorithmException e) {
+            throw new BizException("failed to store video: " + e.getClass().getSimpleName());
+        }
+    }
+
+    public ResourceContent readVideo(Long id) {
+        Attachment a = attachmentMapper.selectById(id);
+        if (a == null || !VIDEO_BUSINESS_TYPE.equals(a.getBusinessType())) {
+            throw BizException.notFound("video not found");
+        }
+        Path root = Path.of(baseDir).toAbsolutePath().normalize();
+        Path file = root.resolve(a.getStoragePath()).normalize();
+        if (!file.startsWith(root) || !Files.isRegularFile(file)) {
+            throw BizException.notFound("video file not found");
+        }
+        return new ResourceContent(new FileSystemResource(file),
+                a.getMimeType() == null ? "video/mp4" : a.getMimeType());
     }
 
     public ResourceContent read(Long id) {

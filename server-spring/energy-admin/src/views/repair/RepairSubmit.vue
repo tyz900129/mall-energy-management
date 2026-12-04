@@ -8,6 +8,20 @@
         </div>
       </template>
 
+      <!-- 实时排队卡片 -->
+      <div class="queue-card">
+        <div class="queue-nums">
+          <div><b>{{ board.waitingCount || 0 }}</b><span>待维修</span></div>
+          <div><b>{{ board.processingCount || 0 }}</b><span>处理中</span></div>
+        </div>
+        <div v-if="board.processing && board.processing.length" class="queue-proc">
+          <span v-for="p in board.processing" :key="p.ticketNo" class="proc-chip">
+            {{ p.assigneeMasked || '维修员' }} → #{{ p.ticketNo }}
+          </span>
+        </div>
+        <div v-else class="queue-empty">当前没有维修员在处理工单</div>
+      </div>
+
       <!-- 商户扫码带入信息 -->
       <el-alert v-if="merchantContext" type="info" :closable="false" style="margin-bottom: 16px">
         <template #title>
@@ -106,6 +120,18 @@
       </el-form>
     </el-card>
 
+    <!-- 教学视频全屏播放 + 自助解决确认 -->
+    <el-dialog v-model="videoDialog" fullscreen :show-close="false" :close-on-click-modal="false" class="video-dialog">
+      <div class="video-wrap">
+        <video :src="currentVideo?.videoUrl" controls autoplay class="video-el" />
+        <div class="video-ask">这个视频是否解决了您的问题？</div>
+        <div class="video-actions">
+          <el-button type="success" size="large" @click="answerVideo(true)">已解决，不用报修</el-button>
+          <el-button type="primary" size="large" @click="answerVideo(false)">未解决，继续报修</el-button>
+        </div>
+      </div>
+    </el-dialog>
+
     <!-- 提交成功 -->
     <el-dialog v-model="successDialog" title="提交成功" width="90%">
       <el-result icon="success" title="报修已提交" :sub-title="`工单编号：${result.ticketNo}`">
@@ -125,7 +151,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import { Tools, WarningFilled, Plus } from '@element-plus/icons-vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -174,6 +200,45 @@ const submitting = ref(false)
 const successDialog = ref(false)
 const result = ref<any>({})
 
+// 排队卡片 + 教学视频
+const board = ref<any>({})
+const videoDialog = ref(false)
+const currentVideo = ref<any>(null)
+const promptedVideoIds = new Set<number>()
+const solvedByVideo = ref(false)
+let boardTimer: any = null
+
+async function loadBoard() {
+  try { board.value = await repairApi.board() } catch { /* silent */ }
+}
+
+function openVideo(v: any) {
+  currentVideo.value = v
+  videoDialog.value = true
+}
+
+function maybePromptVideo(videos: any[]) {
+  for (const v of videos) {
+    if (!promptedVideoIds.has(v.id)) {
+      openVideo(v)
+      return
+    }
+  }
+}
+
+async function answerVideo(solved: boolean) {
+  const v = currentVideo.value
+  if (v) {
+    promptedVideoIds.add(v.id)
+    try { await repairApi.videoFeedback({ videoRuleId: v.id, solved }) } catch { /* silent */ }
+  }
+  videoDialog.value = false
+  if (solved) {
+    solvedByVideo.value = true
+    ElMessage.success('已记录：通过视频解决，无需报修')
+  }
+}
+
 // 商户扫码上下文（从 query 带入）
 const merchantContext = computed(() => {
   const { merchantId, merchantName, merchantType, floorName } = route.query
@@ -197,12 +262,11 @@ async function preCheck() {
     matchedVideos.value = data.videos || []
     isDanger.value = data.isDanger
     dangerWords.value = data.dangerWords || []
+    if (matchedVideos.value.length) maybePromptVideo(matchedVideos.value)
   } catch { /* silent */ }
 }
 
-function openVideo(v: any) {
-  window.open(v.videoUrl, '_blank')
-}
+// 手动点击视频卡片也走全屏播放
 
 function onUploadSuccess(res: any) {
   photoUrls.value.push(res.url)
@@ -231,6 +295,14 @@ onMounted(async () => {
     locations.value = data?.locations || []
   } catch { /* silent */ }
 })
+
+onMounted(() => {
+  loadBoard()
+  boardTimer = setInterval(() => {
+    if (document.visibilityState === 'visible') loadBoard()
+  }, 10000)
+})
+onUnmounted(() => { if (boardTimer) clearInterval(boardTimer) })
 
 async function onSubmit() {
   if (!form.title.trim() || !form.description.trim()) {
@@ -294,6 +366,17 @@ async function onSubmit() {
 .title-left { display: flex; align-items: center; gap: 8px; }
 .success-actions { display: flex; gap: 8px; justify-content: center; margin-top: 12px; }
 .reporter { margin-bottom: 16px; }
+.queue-card { background: #f5f7fa; border-radius: 8px; padding: 12px 14px; margin-bottom: 16px; }
+.queue-nums { display: flex; gap: 28px; }
+.queue-nums b { font-size: 22px; color: #303133; margin-right: 4px; }
+.queue-nums span { font-size: 12px; color: #909399; }
+.queue-proc { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.proc-chip { font-size: 12px; background: #ecf5ff; color: #409eff; padding: 4px 8px; border-radius: 12px; }
+.queue-empty { margin-top: 6px; font-size: 12px; color: #909399; }
+.video-wrap { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; background: #000; }
+.video-el { max-width: 92vw; max-height: 72vh; background: #000; }
+.video-ask { color: #fff; font-size: 18px; margin: 16px 0 12px; }
+.video-actions { display: flex; gap: 16px; }
 .video-hint { margin-bottom: 16px; }
 .video-card { padding: 12px; border: 1px solid #e4e7ed; border-radius: 6px; margin-top: 8px; }
 .video-card.danger { border-color: #f56c6c; background: #fef0f0; }

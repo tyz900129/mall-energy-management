@@ -7,6 +7,8 @@ const httpPost = (url: string, data?: any) => http.post(url, data) as any
 export const repairApi = {
   // 公开：排队看板 / 进度查询 / 提交
   board: () => http.get('/api/v1/repair/public/board') as any,
+  videoFeedback: (data: any) => http.post('/api/v1/repair/public/video-feedback', data) as any,
+  uploadVideo: (form: FormData) => http.post('/api/v1/repair/config/video-upload', form) as any,
   track: (params: any) => httpGet('/api/v1/repair/public/track', params),
   preCheck: (data: { title: string; description: string }) =>
     http.post('/api/v1/repair/public/pre-check', data) as any,
