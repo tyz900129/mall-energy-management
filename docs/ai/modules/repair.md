@@ -26,7 +26,8 @@
 | POST | `/tickets/{id}/close` | `repair.close` |
 | GET | `/api/v1/repair/dashboard`、`/stats/*` | `repair.stats.view` |
 | CRUD | `/api/v1/repair/config/video-rules`、`/keywords`、`/locations` | 读 `repair.config.view` / 写 `repair.config.manage` |
-| GET | `/api/v1/repair/config/entry-qr?stallId=&deptId=` | `repair.config.view`，返回入口二维码 PNG |
+| GET | `/api/v1/repair/public/entry-options` | 公开，返回楼层列表 + 启用的自定义位置 |
+| GET | `/api/v1/repair/config/floor-qr?floor=` | `repair.config.view`，按楼层生成公共区域报修码 PNG |
 | POST | `/api/v1/upload`、GET `/api/v1/repair/attachments/{id}` | 公开 |
 
 ## 状态机
@@ -42,13 +43,14 @@
 - 危险词命中后必须 `dangerAcknowledged=true` 才允许提交（后端兜底）。
 - 关键词词典 `keyword` 唯一；视频规则按 `enabled=1` + `sort` 匹配推荐。
 - 免登录接口两层放行：`SecurityConfig` permitAll + `RequestPermissionResolver` 返回 `PUBLIC`。
+- 报修入口分三类：① 铺位码——复用现有 `/operation/stall/{token}` 落地页内「我要报修」，跳 `/repair/submit?token=xxx`；② 公共区域码——按楼层生成，跳 `/repair/submit?floor=xxx`；③ 通用入口 `/repair/entry`（选楼层 + 自定义位置），可挂企微菜单。均不单独发铺位码。
 - 配置路径在 Resolver 中先于通用 `/api/v1/repair` 规则匹配，避免落到工单读写权限。
 - 权限授给 SUPER_ADMIN、SYSTEM_ADMIN、PROPERTY_MANAGER、WY_SB_KZ、WY_SB_BZ（见 V119）。
 
 ## 已知未做（待排期）
 
 - 转单 `reassign`、满意度评价、超时升级（`escalation_level` 字段已留）
-- 入口二维码仅单张生成/下载，未做批量 ZIP 与标签打印对接
+- 公共区域码目前单张下载，未做批量 ZIP；通用入口未挂企微工作台菜单
 - `repair_custom_location` 目前为空数据，需在「报修配置」页维护
 
 ## 测试
