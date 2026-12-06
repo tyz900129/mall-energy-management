@@ -4,7 +4,7 @@
       <el-col :span="6">
         <el-card shadow="never" class="stat-card">
           <div class="stat-value" style="color: #e6a23c">{{ stats.pendingCount || 0 }}</div>
-          <div class="stat-label">待抢单</div>
+          <div class="stat-label">待接单</div>
         </el-card>
       </el-col>
       <el-col :span="6">
@@ -32,7 +32,7 @@
       <template #header>
         <span>🧰 我的任务（进行中 {{ myTasks.active?.length || 0 }} 单，今日完成 {{ myTasks.closedToday?.length || 0 }} 单）</span>
       </template>
-      <el-empty v-if="!myTasks.active?.length" description="暂无进行中的任务，去待抢单池接一单吧" />
+      <el-empty v-if="!myTasks.active?.length" description="暂无进行中的任务，去待接单池接一单吧" />
       <div v-else class="ticket-grid">
         <div v-for="t in myTasks.active" :key="t.id" class="ticket-card" :class="{ danger: t.dangerFlag }">
           <div class="ticket-no">#{{ t.ticketNo }}</div>
@@ -51,12 +51,12 @@
       </div>
     </el-card>
 
-    <!-- 待抢单池 -->
+    <!-- 待接单池 -->
     <el-card shadow="never" class="section">
       <template #header>
-        <span>🟢 待抢单池（谁有空谁接）</span>
+        <span>🟢 待接单池（谁有空谁接）</span>
       </template>
-      <el-empty v-if="!pendingTickets.length" description="暂无待抢单" />
+      <el-empty v-if="!pendingTickets.length" description="暂无待接单" />
       <div v-else class="ticket-grid">
         <div v-for="t in pendingTickets" :key="t.id" class="ticket-card" :class="{ danger: t.dangerFlag }">
           <div class="ticket-no">#{{ t.ticketNo }}</div>
@@ -184,7 +184,7 @@ async function rejectTask(t: any) {
       cancelButtonText: '取消',
     })
     await repairApi.reject(t.id, { reason: value || '' })
-    ElMessage.success('已驳回，工单回到待抢单')
+    ElMessage.success('已驳回，工单回到待接单')
     load()
   } catch (e: any) {
     if (e === 'cancel' || e === 'close') return

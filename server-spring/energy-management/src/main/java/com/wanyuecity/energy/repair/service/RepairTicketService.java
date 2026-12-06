@@ -130,13 +130,12 @@ public class RepairTicketService {
         // 9. 推送（建议7：群里所有维修工都能看到，链接可直接在企业微信内打开处理）
         String location = joinNonBlank(t.getFloorName(), t.getLocationText());
         String content = String.format(
-                "🔧 新报修 #%s\n📍 位置：%s\n🏷 分类：%s｜%s\n🧾 问题：%s\n📝 描述：%s\n👤 报修人：%s %s\n👉 打开接单处理：%s",
+                "🔧 新报修 #%s\n📍 位置：%s\n🏷 分类：%s｜%s\n📝 问题描述：%s\n👤 报修人：%s %s\n👉 [点击打开工单](%s)",
                 t.getTicketNo(),
                 location.isBlank() ? "未填写" : location,
                 categoryLabel(t.getCategory()),
                 isDanger ? "⚠️危险：" + String.join("/", dangerWords) : "普通",
-                t.getTitle(),
-                trimText(t.getDescription(), 100),
+                trimText(t.getDescription(), 120),
                 t.getSubmitterName(),
                 t.getSubmitterPhone() == null ? "" : t.getSubmitterPhone(),
                 ticketLink(t.getId()));
@@ -169,9 +168,9 @@ public class RepairTicketService {
         if (rows == 0) {
             return false; // 已被抢
         }
-        writeLog(ticketId, "claim", "pending", "accepted", userId, userName, "抢单", null);
+        writeLog(ticketId, "claim", "pending", "accepted", userId, userName, "接单", null);
         notificationService.notifyConfiguredEvent("REPAIR_ACCEPTED",
-                String.format("✅ #%s 已由 %s 接单\n👉 打开处理：%s",
+                String.format("✅ #%s 已由 %s 接单\n👉 [点击处理](%s)",
                         ticket == null ? ticketId : ticket.getTicketNo(), userName, ticketLink(ticketId)));
         return true;
     }
@@ -192,7 +191,7 @@ public class RepairTicketService {
         writeLog(ticketId, "assign", "pending", "assigned", leaderId, leaderName,
                 "派单给 " + assigneeName, null);
         notificationService.notifyConfiguredEvent("REPAIR_ASSIGNED",
-                String.format("📌 #%s 已派给 %s\n👉 打开接单处理：%s", t.getTicketNo(), assigneeName, ticketLink(ticketId)));
+                String.format("📌 #%s 已派给 %s\n👉 [点击处理](%s)", t.getTicketNo(), assigneeName, ticketLink(ticketId)));
     }
 
     /** 被指派人接单确认。 */
@@ -226,7 +225,7 @@ public class RepairTicketService {
         writeLog(ticketId, "arrive", t.getStatus(), t.getStatus(), userId, userName, "到场签到", null);
     }
 
-    /** 驳回：干部把工单退回待抢单池，清空指派与过程时间。 */
+    /** 驳回：干部把工单退回待接单池，清空指派与过程时间。 */
     @Transactional
     public void reject(Long ticketId, String reason, Long userId, String userName) {
         RepairTicket t = ticketMapper.selectById(ticketId);
@@ -246,10 +245,10 @@ public class RepairTicketService {
         if (ticketMapper.update(null, uw) == 0) {
             throw new IllegalStateException("工单状态已变化，请刷新后重试");
         }
-        String note = reason == null || reason.isBlank() ? "驳回回到待抢单" : reason.trim();
+        String note = reason == null || reason.isBlank() ? "驳回回到待接单" : reason.trim();
         writeLog(ticketId, "reject", from, "pending", userId, userName, note, null);
         notificationService.notifyConfiguredEvent("REPAIR_REJECTED",
-                String.format("↩️ #%s 被 %s 驳回回到待抢单：%s\n👉 打开处理：%s",
+                String.format("↩️ #%s 被 %s 驳回回到待接单：%s\n👉 [点击处理](%s)",
                         t.getTicketNo(), userName, note, ticketLink(ticketId)));
     }
 
@@ -291,8 +290,8 @@ public class RepairTicketService {
                 resolutionLabel(type) + (req.getResolution() == null ? "" : "：" + req.getResolution()),
                 req.getClosePhotoUrls());
         String content = transfer
-                ? String.format("🏗️ #%s 已移交工程维修跟进\n👉 查看工单：%s", t.getTicketNo(), ticketLink(ticketId))
-                : String.format("🎉 #%s %s，请提交人评价\n👉 查看工单：%s",
+                ? String.format("🏗️ #%s 已移交工程维修跟进\n👉 [查看工单](%s)", t.getTicketNo(), ticketLink(ticketId))
+                : String.format("🎉 #%s %s，请提交人评价\n👉 [查看工单](%s)",
                         t.getTicketNo(), resolutionLabel(type), ticketLink(ticketId));
         notificationService.notifyConfiguredEvent("REPAIR_COMPLETED", content);
     }
@@ -317,7 +316,7 @@ public class RepairTicketService {
                 resolutionLabel(type) + (req.getResolution() == null ? "" : "：" + req.getResolution()),
                 req.getClosePhotoUrls());
         notificationService.notifyConfiguredEvent("REPAIR_COMPLETED",
-                String.format("✅ #%s 工程跟进完成（%s）\n👉 查看工单：%s",
+                String.format("✅ #%s 工程跟进完成（%s）\n👉 [查看工单](%s)",
                         t.getTicketNo(), resolutionLabel(type), ticketLink(ticketId)));
     }
 

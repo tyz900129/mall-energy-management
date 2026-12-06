@@ -6,7 +6,7 @@
     width="440px"
   >
     <el-radio-group v-model="type" class="close-opts">
-      <el-radio v-for="o in options" :key="o.value" :value="o.value" border>{{ o.label }}</el-radio>
+      <el-radio v-for="o in displayOptions" :key="o.value" :value="o.value" border>{{ o.label }}</el-radio>
     </el-radio-group>
     <el-input
       v-model="note"
@@ -25,7 +25,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 const props = defineProps<{
   modelValue: boolean
@@ -43,6 +43,8 @@ const defaultOptions = [
   { label: '不在服务范围，已沟通商户自行处理', value: 'OUT_OF_SCOPE' },
   { label: '移交工程维修跟进', value: 'TRANSFER_ENGINEERING' },
 ]
+
+const displayOptions = computed(() => (props.options && props.options.length ? props.options : defaultOptions))
 
 const type = ref('DONE')
 const note = ref('')

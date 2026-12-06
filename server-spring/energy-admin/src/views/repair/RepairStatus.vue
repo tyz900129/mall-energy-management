@@ -77,7 +77,7 @@ function open(t: any) {
 }
 
 function statusText(s: string) {
-  return ({ pending: '待抢单', assigned: '已分配', accepted: '已接单', processing: '处理中', engineering: '工程跟进中', closed: '已完成' } as any)[s] || s
+  return ({ pending: '待接单', assigned: '已分配', accepted: '已接单', processing: '处理中', engineering: '工程跟进中', closed: '已完成' } as any)[s] || s
 }
 function resolutionText(t: string) {
   return ({ DONE: '已完成维修', OUT_OF_SCOPE: '不在服务范围，已沟通商户自行处理', TRANSFER_ENGINEERING: '已移交工程维修跟进' } as any)[t] || t

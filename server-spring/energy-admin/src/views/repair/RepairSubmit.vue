@@ -38,17 +38,13 @@
       <el-alert v-if="tokenInvalid" type="error" :closable="false" title="二维码无效或铺位已停用" style="margin-bottom: 16px" />
 
       <el-form :model="form" label-position="top" @submit.prevent="onSubmit">
-        <el-form-item label="问题简述" required>
-          <el-input v-model="form.title" placeholder="例如：B1 空调不制冷" maxlength="60" show-word-limit />
-        </el-form-item>
-
         <el-form-item label="问题描述" required>
           <el-input
             v-model="form.description"
             type="textarea"
             :rows="4"
-            placeholder="请描述问题现象、发生时间、影响范围"
-            maxlength="500"
+            placeholder="请描述问题现象、位置或设备，例如：二楼空调不制冷，已持续半天"
+            maxlength="200"
             show-word-limit
             @input="onDescriptionInput"
           />
@@ -245,10 +241,10 @@ function onDescriptionInput() {
 }
 
 async function preCheck() {
-  if (!form.title && !form.description) return
+  if (!form.description) return
   try {
     const data = await repairApi.preCheck({
-      title: form.title,
+      title: '',
       description: form.description,
     })
     matchedVideos.value = data.videos || []
@@ -297,8 +293,8 @@ onMounted(() => {
 onUnmounted(() => { if (boardTimer) clearInterval(boardTimer) })
 
 async function onSubmit() {
-  if (!form.title.trim() || !form.description.trim()) {
-    ElMessage.warning('请填写问题简述和描述')
+  if (form.description.trim().length < 5) {
+    ElMessage.warning('请填写问题描述（至少 5 个字）')
     return
   }
   if (!userStore.user?.phone) {
@@ -327,8 +323,11 @@ async function onSubmit() {
 
   submitting.value = true
   try {
+    const content = form.description.trim()
     const payload = {
       ...form,
+      title: content.slice(0, 60),
+      description: content,
       photoUrls: photoUrls.value,
       submitterName: userStore.user?.displayName,
       submitterPhone: userStore.user?.phone,
@@ -338,7 +337,7 @@ async function onSubmit() {
         ?? (route.query.stallId ? Number(route.query.stallId) : undefined),
       // 扫码带入的位置写入 locationText，保证推送消息里有完整位置
       locationText: form.locationText
-        || stallContext.value?.stallCode
+        || [stallContext.value?.stallCode, stallContext.value?.merchantName].filter(Boolean).join(' ')
         || merchantContext.value?.merchantName
         || undefined,
       deptId: route.query.deptId ? Number(route.query.deptId) : undefined,

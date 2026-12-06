@@ -6,7 +6,7 @@
           <span>报修工单</span>
           <div class="filters">
             <el-select v-model="query.status" placeholder="状态" clearable style="width: 120px" @change="load">
-              <el-option value="pending" label="待抢单" />
+              <el-option value="pending" label="待接单" />
               <el-option value="assigned" label="已分配" />
               <el-option value="accepted" label="已接单" />
               <el-option value="processing" label="处理中" />
@@ -80,7 +80,7 @@
         <el-button
           v-if="current.status === 'pending' && can('repair.claim')"
           type="primary" @click="doClaim"
-        >抢单</el-button>
+        >接单</el-button>
         <el-button
           v-if="current.status === 'assigned' && can('repair.accept')"
           type="success" @click="doAccept"
@@ -137,7 +137,7 @@ const query = reactive({
 })
 
 function statusText(s: string) {
-  return { pending: '待抢单', assigned: '已分配', accepted: '已接单', processing: '处理中', engineering: '工程跟进中', closed: '已完成' }[s] || s
+  return { pending: '待接单', assigned: '已分配', accepted: '已接单', processing: '处理中', engineering: '工程跟进中', closed: '已完成' }[s] || s
 }
 function statusType(s: string): 'primary' | 'success' | 'warning' | 'info' | 'danger' {
   return ({ pending: 'warning', assigned: 'primary', accepted: 'success', processing: 'warning', engineering: 'danger', closed: 'info' } as const)[s] || 'info'
@@ -177,7 +177,7 @@ async function reject(row: any) {
       cancelButtonText: '取消',
     })
     await repairApi.reject(row.id, { reason: value || '' })
-    ElMessage.success('已驳回，工单回到待抢单')
+    ElMessage.success('已驳回，工单回到待接单')
     await load()
   } catch (e: any) {
     if (e === 'cancel' || e === 'close') return
