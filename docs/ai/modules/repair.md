@@ -19,6 +19,9 @@
 |---|---|---|
 | POST | `/api/v1/repair/public/pre-check` | 公开（仅预检视频/危险词） |
 | POST | `/api/v1/repair/tickets/submit` | `repair.create`；报修人姓名/电话强制取登录账号 |
+| GET | `/api/v1/repair/tickets/{id}` | `repair.view`；工单详情（企业微信推送链接 `?ticketId=` 打开用） |
+| GET | `/api/v1/repair/tickets/mine` | `repair.create`；当前登录人提交的报修记录（最多 50 条） |
+| GET | `/api/v1/repair/tickets/my-tasks` | `repair.claim/accept`；维修工进行中任务 + 今日已完成 |
 | GET | `/api/v1/repair/tickets` | `repair.view` |
 | POST | `/tickets/{id}/claim` | `repair.claim` |
 | POST | `/tickets/{id}/assign` | `repair.assign` |
@@ -58,9 +61,12 @@
 
 - 转单 `reassign`、满意度评价、超时升级（`escalation_level` 字段已留）
 - 公共区域码目前单张下载，未做批量 ZIP；通用入口未挂企微工作台菜单
-- 排队概况卡片内嵌在报修表单顶部，10 秒轮询；`/repair/status` 只保留进度查询
+- 排队概况卡片内嵌在报修表单顶部，10 秒轮询；`/repair/status` 为「我的报修」，展示当前登录人提交的记录与处理状态
+- 到场签到与开始处理合并：`start` 时若未签到则写入 `arrived_at`，前端只保留「开始处理」按钮
+- 后端统一 `LocalDateTime` 输出 `yyyy-MM-dd HH:mm:ss`（`config/JacksonConfig`）
 - 教学视频匹配后自动全屏播放，播放后收集「已解决/继续报修」，结果落 `repair_video_feedback`
 - 上传全局上限已调到 200MB（`spring.servlet.multipart`）
+- 报修推送一律带绝对链接 `{public-base-url}/repair/tickets?ticketId={id}`，企业微信内可直接打开工单抽屉，抽屉内可抢单/接单/签到/开始/完成/驳回（按权限码显隐）
 - `repair_custom_location` 目前为空数据，需在「报修配置」页维护
 
 ## 测试
