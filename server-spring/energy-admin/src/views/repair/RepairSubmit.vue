@@ -4,7 +4,7 @@
       <template #header>
         <div class="title">
           <span class="title-left"><el-icon><Tools /></el-icon><span>我要报修</span></span>
-          <el-button link type="primary" @click="router.push('/repair/status')">排队情况 ›</el-button>
+          <el-button link type="primary" @click="router.push('/repair/status')">我的报修 ›</el-button>
         </div>
       </template>
 
@@ -141,8 +141,7 @@
           </el-alert>
           <p style="color: #909399; font-size: 13px">维修人员接单后会与您电话联系。</p>
           <div class="success-actions">
-            <el-button type="primary" @click="goStatus">查看排队实况</el-button>
-            <el-button @click="goTrack">查询我的进度</el-button>
+            <el-button type="primary" @click="goStatus">查看我的报修</el-button>
           </div>
         </template>
       </el-result>
@@ -166,13 +165,6 @@ const router = useRouter()
 const uploadUrl = '/api/v1/upload?fieldCode=repair'
 
 function goStatus() { router.push('/repair/status') }
-function goTrack() {
-  const phone = (userStore.user?.phone || form.submitterPhone || '').trim()
-  router.push({
-    path: '/repair/status',
-    query: { ticketNo: result.value.ticketNo, phoneLast4: phone ? phone.slice(-4) : '' },
-  })
-}
 
 const form = reactive({
   title: '',
@@ -344,6 +336,11 @@ async function onSubmit() {
       floorName: stallContext.value?.floorName || merchantContext.value?.floorName || form.floorName || undefined,
       stallId: stallContext.value?.stallId
         ?? (route.query.stallId ? Number(route.query.stallId) : undefined),
+      // 扫码带入的位置写入 locationText，保证推送消息里有完整位置
+      locationText: form.locationText
+        || stallContext.value?.stallCode
+        || merchantContext.value?.merchantName
+        || undefined,
       deptId: route.query.deptId ? Number(route.query.deptId) : undefined,
       customLocationId: form.customLocationId || undefined,
       submitSource: stallToken.value ? 'STALL_QR' : merchantContext.value ? 'MERCHANT_QR' : 'PUBLIC',

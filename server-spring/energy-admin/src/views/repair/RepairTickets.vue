@@ -41,9 +41,9 @@
           <template #default="{ row }">
             <el-button link type="primary" size="small" @click="showDetail(row)">详情</el-button>
             <el-button
-              v-if="can('repair.accept') && !row.arrivedAt && (row.status === 'accepted' || row.status === 'processing')"
-              link type="success" size="small" @click="arrive(row)"
-            >签到</el-button>
+              v-if="can('repair.accept') && row.status === 'accepted'"
+              link type="success" size="small" @click="start(row)"
+            >开始处理</el-button>
             <el-button
               v-if="can('repair.reject') && row.status !== 'closed'"
               link type="danger" size="small" @click="reject(row)"
@@ -63,7 +63,7 @@
     </el-card>
 
     <!-- 详情抽屉 -->
-    <el-drawer v-model="drawer" :title="`工单 #${current?.ticketNo}`" size="40%">
+    <el-drawer v-model="drawer" :title="`工单 #${current?.ticketNo}`" :size="isMobile ? '100%' : '40%'">
       <el-descriptions v-if="current" :column="1" border>
         <el-descriptions-item label="位置">{{ current.floorName }} {{ current.locationText }}</el-descriptions-item>
         <el-descriptions-item label="问题">{{ current.title }}</el-descriptions-item>
@@ -75,18 +75,44 @@
         <el-descriptions-item v-if="current.arrivedAt" label="到场时间">{{ current.arrivedAt }}</el-descriptions-item>
         <el-descriptions-item v-if="current.resolution" label="处理结果">{{ current.resolution }}</el-descriptions-item>
       </el-descriptions>
+      <div v-if="current" class="drawer-actions">
+        <el-button
+          v-if="current.status === 'pending' && can('repair.claim')"
+          type="primary" @click="doClaim"
+        >抢单</el-button>
+        <el-button
+          v-if="current.status === 'assigned' && can('repair.accept')"
+          type="success" @click="doAccept"
+        >接单</el-button>
+        <el-button
+          v-if="current.status === 'accepted' && can('repair.accept')"
+          type="primary" @click="doStart"
+        >开始处理</el-button>
+        <el-button
+          v-if="current.status === 'processing' && can('repair.close')"
+          type="success" @click="doClose"
+        >完成</el-button>
+        <el-button
+          v-if="current.status !== 'closed' && can('repair.reject')"
+          type="danger" plain @click="doReject"
+        >驳回</el-button>
+      </div>
     </el-drawer>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { repairApi } from '@/api/repair'
 import { useUserStore } from '@/stores/user'
+import { useIsMobile } from '@/composables/useIsMobile'
 
 const userStore = useUserStore()
 const can = (code: string) => userStore.hasPermission(code)
+const route = useRoute()
+const isMobile = useIsMobile()
 
 const loading = ref(false)
 const list = ref<any[]>([])
@@ -124,13 +150,13 @@ function showDetail(row: any) {
   drawer.value = true
 }
 
-async function arrive(row: any) {
+async function start(row: any) {
   try {
-    await repairApi.arrive(row.id)
-    ElMessage.success('已签到')
+    await repairApi.start(row.id)
+    ElMessage.success('已开始处理（视为到场）')
     await load()
   } catch (e: any) {
-    ElMessage.error(e?.message || '签到失败')
+    ElMessage.error(e?.message || '操作失败')
   }
 }
 
@@ -150,10 +176,83 @@ async function reject(row: any) {
   }
 }
 
-onMounted(load)
+async function openById(id: number) {
+  try {
+    current.value = await repairApi.detail(id)
+    drawer.value = true
+  } catch { /* 工单不存在或无权查看 */ }
+}
+
+async function refreshDetail() {
+  if (current.value?.id) {
+    try {
+      current.value = await repairApi.detail(current.value.id)
+    } catch { /* silent */ }
+  }
+  await load()
+}
+
+async function doClaim() {
+  try {
+    await repairApi.claim(current.value.id)
+    ElMessage.success('接单成功')
+    await refreshDetail()
+  } catch (e: any) {
+    ElMessage.error(e?.message || '这单刚被别人接了')
+  }
+}
+
+async function doAccept() {
+  try {
+    await repairApi.accept(current.value.id)
+    ElMessage.success('已接单')
+    await refreshDetail()
+  } catch (e: any) {
+    ElMessage.error(e?.message || '接单失败')
+  }
+}
+
+async function doStart() {
+  try {
+    await repairApi.start(current.value.id)
+    ElMessage.success('已开始处理')
+    await refreshDetail()
+  } catch (e: any) {
+    ElMessage.error(e?.message || '操作失败')
+  }
+}
+
+async function doClose() {
+  try {
+    const { value } = await ElMessageBox.prompt('请填写处理结果', '完成工单', {
+      inputPlaceholder: '如：已更换电容，设备恢复正常',
+      inputValidator: (v: string) => (v && v.trim().length >= 2 ? true : '处理结果至少 2 个字'),
+      confirmButtonText: '确认完成',
+      cancelButtonText: '取消',
+    })
+    await repairApi.close(current.value.id, { resolution: value.trim(), closePhotoUrls: [] })
+    ElMessage.success('工单已完成')
+    await refreshDetail()
+  } catch (e: any) {
+    if (e === 'cancel' || e === 'close') return
+    ElMessage.error(e?.message || '操作失败')
+  }
+}
+
+async function doReject() {
+  await reject(current.value)
+}
+
+onMounted(async () => {
+  await load()
+  const ticketId = Number(route.query.ticketId)
+  if (ticketId > 0) openById(ticketId)
+})
 </script>
 
 <style scoped>
 .header { display: flex; justify-content: space-between; align-items: center; }
 .filters { display: flex; gap: 8px; }
+.drawer-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+.drawer-actions .el-button { margin-left: 0; }
 </style>

@@ -17,8 +17,11 @@ export const repairApi = {
   // 工作台看板
   dashboard: () => http.get('/api/v1/repair/dashboard') as any,
 
-  // 工单列表
+  // 工单列表 / 详情
   tickets: (params: any) => httpGet('/api/v1/repair/tickets', params),
+  detail: (id: number) => http.get(`/api/v1/repair/tickets/${id}`) as any,
+  myTickets: () => http.get('/api/v1/repair/tickets/mine') as any,
+  myTasks: () => http.get('/api/v1/repair/tickets/my-tasks') as any,
 
   // 状态机
   claim: (id: number) => http.post(`/api/v1/repair/tickets/${id}/claim`) as any,

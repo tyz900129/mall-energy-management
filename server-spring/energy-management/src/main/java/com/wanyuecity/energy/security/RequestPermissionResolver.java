@@ -218,6 +218,9 @@ public class RequestPermissionResolver {
             return read ? Rule.of("repair.config.view") : Rule.of("repair.config.manage");
         }
         if (path.startsWith("/api/v1/repair")) {
+            // 报修人查看自己提交的工单：只需提交权限，不需要维修台的 repair.view
+            if (path.equals("/api/v1/repair/tickets/mine")) return Rule.of("repair.create");
+            if (path.equals("/api/v1/repair/tickets/my-tasks")) return Rule.of("repair.claim", "repair.accept");
             if (path.contains("/stats")) return Rule.of("repair.stats.view");
             if (read) return Rule.of("repair.view");
             return Rule.of("repair.view", "repair.create", "repair.claim", "repair.assign",

@@ -11,9 +11,11 @@ import com.wanyuecity.energy.repair.service.dto.RepairCloseRequest;
 import com.wanyuecity.energy.repair.service.dto.RepairSubmitRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
@@ -41,6 +43,9 @@ public class RepairTicketService {
     private final ObjectMapper objectMapper;
 
     private static final DateTimeFormatter NO_FMT = DateTimeFormatter.ofPattern("yyyyMMdd");
+
+    @Value("${energy.public-base-url:}")
+    private String publicBaseUrl;
 
     // ============ 公开提交 ============
 
@@ -122,16 +127,19 @@ public class RepairTicketService {
         writeLog(t, "submit", null, "pending", submitterUserId, submitterName,
                 isDanger ? "危险工单：" + String.join("/", dangerWords) : null, null);
 
-        // 9. 推送（建议7：群里所有维修工都能看到）
+        // 9. 推送（建议7：群里所有维修工都能看到，链接可直接在企业微信内打开处理）
+        String location = joinNonBlank(t.getFloorName(), t.getLocationText());
         String content = String.format(
-                "🔧 新报修 #%s\n📍 %s%s\n👤 提交人: %s %s\n⚠️ %s\n👉 详情: /repair/tickets/%d",
+                "🔧 新报修 #%s\n📍 位置：%s\n🏷 分类：%s｜%s\n🧾 问题：%s\n📝 描述：%s\n👤 报修人：%s %s\n👉 打开接单处理：%s",
                 t.getTicketNo(),
-                t.getFloorName() == null ? "" : t.getFloorName() + "-",
-                t.getLocationText() == null ? "" : t.getLocationText(),
+                location.isBlank() ? "未填写" : location,
+                categoryLabel(t.getCategory()),
+                isDanger ? "⚠️危险：" + String.join("/", dangerWords) : "普通",
+                t.getTitle(),
+                trimText(t.getDescription(), 100),
                 t.getSubmitterName(),
                 t.getSubmitterPhone() == null ? "" : t.getSubmitterPhone(),
-                isDanger ? "【危险】" + String.join("/", dangerWords) : "普通",
-                t.getId());
+                ticketLink(t.getId()));
         notificationService.notifyConfiguredEvent(
                 isDanger ? "REPAIR_DANGER" : "REPAIR_CREATED", content);
 
@@ -149,6 +157,7 @@ public class RepairTicketService {
     /** 抢单（设备班员工）：乐观锁防止并发冲突。 */
     @Transactional
     public boolean claim(Long ticketId, Long userId, String userName) {
+        RepairTicket ticket = ticketMapper.selectById(ticketId);
         UpdateWrapper<RepairTicket> uw = new UpdateWrapper<RepairTicket>()
                 .eq("id", ticketId)
                 .eq("status", "pending")
@@ -162,7 +171,8 @@ public class RepairTicketService {
         }
         writeLog(ticketId, "claim", "pending", "accepted", userId, userName, "抢单", null);
         notificationService.notifyConfiguredEvent("REPAIR_ACCEPTED",
-                String.format("✅ #%s 已由 %s 接单", ticketId, userName));
+                String.format("✅ #%s 已由 %s 接单\n👉 打开处理：%s",
+                        ticket == null ? ticketId : ticket.getTicketNo(), userName, ticketLink(ticketId)));
         return true;
     }
 
@@ -182,7 +192,7 @@ public class RepairTicketService {
         writeLog(ticketId, "assign", "pending", "assigned", leaderId, leaderName,
                 "派单给 " + assigneeName, null);
         notificationService.notifyConfiguredEvent("REPAIR_ASSIGNED",
-                String.format("📌 #%s 已派给 %s", ticketId, assigneeName));
+                String.format("📌 #%s 已派给 %s\n👉 打开接单处理：%s", t.getTicketNo(), assigneeName, ticketLink(ticketId)));
     }
 
     /** 被指派人接单确认。 */
@@ -239,7 +249,8 @@ public class RepairTicketService {
         String note = reason == null || reason.isBlank() ? "驳回回到待抢单" : reason.trim();
         writeLog(ticketId, "reject", from, "pending", userId, userName, note, null);
         notificationService.notifyConfiguredEvent("REPAIR_REJECTED",
-                String.format("↩️ #%s 被 %s 驳回回到待抢单：%s", t.getTicketNo(), userName, note));
+                String.format("↩️ #%s 被 %s 驳回回到待抢单：%s\n👉 打开处理：%s",
+                        t.getTicketNo(), userName, note, ticketLink(ticketId)));
     }
 
     /** 开始处理。 */
@@ -248,10 +259,13 @@ public class RepairTicketService {
         RepairTicket t = ticketMapper.selectById(ticketId);
         if (t == null || !userId.equals(t.getAssigneeUserId()))
             throw new IllegalStateException("非当前指派人");
+        LocalDateTime now = LocalDateTime.now();
         t.setStatus("processing");
-        t.setStartedAt(LocalDateTime.now());
+        t.setStartedAt(now);
+        // 签到场与开始处理合并为一个动作：开始处理即视为到场
+        if (t.getArrivedAt() == null) t.setArrivedAt(now);
         ticketMapper.updateById(t);
-        writeLog(ticketId, "start", "accepted", "processing", userId, userName, "开始处理", null);
+        writeLog(ticketId, "start", "accepted", "processing", userId, userName, "开始处理（视为到场）", null);
     }
 
     /** 完结。 */
@@ -269,10 +283,81 @@ public class RepairTicketService {
         writeLog(ticketId, "close", t.getStatus(), "closed", userId, userName,
                 req.getResolution(), req.getClosePhotoUrls());
         notificationService.notifyConfiguredEvent("REPAIR_COMPLETED",
-                String.format("🎉 #%s 已完结，请提交人评价", ticketId));
+                String.format("🎉 #%s 已完结，请提交人评价\n👉 查看工单：%s", t.getTicketNo(), ticketLink(ticketId)));
     }
 
     // ============ 私有工具 ============
+
+    /** 维修工的「我的任务」：进行中（已接单/处理中）+ 今日已完成。 */
+    public Map<String, Object> myTasks(Long userId) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        if (userId == null) {
+            result.put("active", List.of());
+            result.put("closedToday", List.of());
+            return result;
+        }
+        List<RepairTicket> active = ticketMapper.selectList(new QueryWrapper<RepairTicket>()
+                .eq("assignee_user_id", userId)
+                .in("status", List.of("accepted", "processing"))
+                .orderByAsc("accepted_at"));
+        List<RepairTicket> closedToday = ticketMapper.selectList(new QueryWrapper<RepairTicket>()
+                .eq("assignee_user_id", userId)
+                .eq("status", "closed")
+                .ge("closed_at", LocalDate.now().atStartOfDay())
+                .orderByDesc("closed_at")
+                .last("LIMIT 20"));
+        result.put("active", active);
+        result.put("closedToday", closedToday);
+        return result;
+    }
+
+    /** 当前登录人提交的报修记录（倒序，最多 50 条）。 */
+    public List<RepairTicket> myTickets(Long userId) {
+        if (userId == null) return List.of();
+        return ticketMapper.selectList(new QueryWrapper<RepairTicket>()
+                .eq("submitter_user_id", userId)
+                .orderByDesc("created_at")
+                .last("LIMIT 50"));
+    }
+
+    /** 工单详情（企业微信推送链接进入后按 id 打开）。 */
+    public RepairTicket detail(Long id) {
+        RepairTicket t = ticketMapper.selectById(id);
+        if (t == null) throw new IllegalArgumentException("工单不存在");
+        return t;
+    }
+
+    private String ticketLink(Long ticketId) {
+        String base = publicBaseUrl == null ? "" : publicBaseUrl.replaceAll("/+$", "");
+        return base + "/repair/tickets?ticketId=" + ticketId;
+    }
+
+    private String categoryLabel(String category) {
+        if (category == null) return "其他";
+        return switch (category) {
+            case "ELE" -> "电气";
+            case "WAT" -> "给排水";
+            case "AIR" -> "空调";
+            default -> "其他";
+        };
+    }
+
+    private String joinNonBlank(String... parts) {
+        StringBuilder sb = new StringBuilder();
+        for (String p : parts) {
+            if (p != null && !p.isBlank()) {
+                if (sb.length() > 0) sb.append(' ');
+                sb.append(p.trim());
+            }
+        }
+        return sb.toString();
+    }
+
+    private String trimText(String value, int max) {
+        if (value == null) return "";
+        String clean = value.replace('\n', ' ').replace('\r', ' ').trim();
+        return clean.length() <= max ? clean : clean.substring(0, max) + "…";
+    }
 
     private String classify(List<RepairKeywordDict> hitKeywords) {
         // 按 category 统计，取最多的；危险词优先

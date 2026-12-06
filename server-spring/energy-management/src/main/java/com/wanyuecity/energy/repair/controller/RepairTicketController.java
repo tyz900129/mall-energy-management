@@ -78,6 +78,27 @@ public class RepairTicketController {
         return ApiResponse.ok(service.submit(req, uid, name));
     }
 
+    /** 维修工「我的任务」：进行中 + 今日已完成。 */
+    @GetMapping("/my-tasks")
+    @PreAuthorize("hasAnyAuthority('repair.claim','repair.accept')")
+    public ApiResponse<Map<String, Object>> myTasks() {
+        return ApiResponse.ok(service.myTasks(currentUserId()));
+    }
+
+    /** 我提交的报修记录（报修人自己的单，仅需 repair.create）。 */
+    @GetMapping("/mine")
+    @PreAuthorize("hasAuthority('repair.create')")
+    public ApiResponse<List<com.wanyuecity.energy.repair.entity.RepairTicket>> mine() {
+        return ApiResponse.ok(service.myTickets(currentUserId()));
+    }
+
+    /** 工单详情（企业微信推送链接进入后按 id 打开）。 */
+    @GetMapping("/{id}")
+    @PreAuthorize("hasAuthority('repair.view')")
+    public ApiResponse<com.wanyuecity.energy.repair.entity.RepairTicket> detail(@PathVariable Long id) {
+        return ApiResponse.ok(service.detail(id));
+    }
+
     /** 工单列表（分页）。 */
     @GetMapping
     public ApiResponse<Map<String, Object>> list(@RequestParam(required = false) String status,
