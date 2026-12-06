@@ -22,6 +22,8 @@
 | GET | `/api/v1/repair/tickets/{id}` | `repair.view`；工单详情（企业微信推送链接 `?ticketId=` 打开用） |
 | GET | `/api/v1/repair/tickets/mine` | `repair.create`；当前登录人提交的报修记录（最多 50 条） |
 | GET | `/api/v1/repair/tickets/my-tasks` | `repair.claim/accept`；维修工进行中任务 + 今日已完成 |
+| GET | `/api/v1/repair/tickets/engineering` | `repair.engineering.view`；工程跟进中的工单 |
+| POST | `/api/v1/repair/tickets/{id}/engineering-close` | `repair.engineering.handle`；工程专员提交处置结果 |
 | GET | `/api/v1/repair/tickets` | `repair.view` |
 | POST | `/tickets/{id}/claim` | `repair.claim` |
 | POST | `/tickets/{id}/assign` | `repair.assign` |
@@ -63,6 +65,7 @@
 - 公共区域码目前单张下载，未做批量 ZIP；通用入口未挂企微工作台菜单
 - 排队概况卡片内嵌在报修表单顶部，10 秒轮询；`/repair/status` 为「我的报修」，展示当前登录人提交的记录与处理状态
 - 到场签到与开始处理合并：`start` 时若未签到则写入 `arrived_at`，前端只保留「开始处理」按钮
+- 完成工单必须选处置结果：`DONE` 已完成维修 / `OUT_OF_SCOPE` 不在服务范围已沟通商户自行处理 / `TRANSFER_ENGINEERING` 移交工程；移交后状态为 `engineering`，由工程跟进页处理（V122 新增 `resolution_type` 与权限码 `repair.engineering.view/handle`）
 - 后端统一 `LocalDateTime` 输出 `yyyy-MM-dd HH:mm:ss`（`config/JacksonConfig`）
 - 教学视频匹配后自动全屏播放，播放后收集「已解决/继续报修」，结果落 `repair_video_feedback`
 - 上传全局上限已调到 200MB（`spring.servlet.multipart`）

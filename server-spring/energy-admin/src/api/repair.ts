@@ -22,6 +22,8 @@ export const repairApi = {
   detail: (id: number) => http.get(`/api/v1/repair/tickets/${id}`) as any,
   myTickets: () => http.get('/api/v1/repair/tickets/mine') as any,
   myTasks: () => http.get('/api/v1/repair/tickets/my-tasks') as any,
+  engineering: () => http.get('/api/v1/repair/tickets/engineering') as any,
+  engineeringClose: (id: number, data: any) => http.post(`/api/v1/repair/tickets/${id}/engineering-close`, data) as any,
 
   // 状态机
   claim: (id: number) => http.post(`/api/v1/repair/tickets/${id}/claim`) as any,

@@ -221,6 +221,8 @@ public class RequestPermissionResolver {
             // 报修人查看自己提交的工单：只需提交权限，不需要维修台的 repair.view
             if (path.equals("/api/v1/repair/tickets/mine")) return Rule.of("repair.create");
             if (path.equals("/api/v1/repair/tickets/my-tasks")) return Rule.of("repair.claim", "repair.accept");
+            if (path.equals("/api/v1/repair/tickets/engineering")) return Rule.of("repair.engineering.view");
+            if (path.endsWith("/engineering-close")) return Rule.of("repair.engineering.handle");
             if (path.contains("/stats")) return Rule.of("repair.stats.view");
             if (read) return Rule.of("repair.view");
             return Rule.of("repair.view", "repair.create", "repair.claim", "repair.assign",

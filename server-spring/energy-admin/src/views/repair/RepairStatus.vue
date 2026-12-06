@@ -41,7 +41,8 @@
         <el-descriptions-item v-if="current.arrivedAt" label="到场时间">{{ current.arrivedAt }}</el-descriptions-item>
         <el-descriptions-item v-if="current.startedAt" label="开始处理">{{ current.startedAt }}</el-descriptions-item>
         <el-descriptions-item v-if="current.closedAt" label="完成时间">{{ current.closedAt }}</el-descriptions-item>
-        <el-descriptions-item v-if="current.resolution" label="处理结果">{{ current.resolution }}</el-descriptions-item>
+        <el-descriptions-item v-if="current.resolutionType" label="处置结果">{{ resolutionText(current.resolutionType) }}</el-descriptions-item>
+        <el-descriptions-item v-if="current.resolution" label="处理说明">{{ current.resolution }}</el-descriptions-item>
       </el-descriptions>
       <div v-if="current && current.dangerFlag" class="danger-tip">该工单涉及危险场景，请勿自行处理，等待专业人员到场。</div>
     </el-drawer>
@@ -76,10 +77,13 @@ function open(t: any) {
 }
 
 function statusText(s: string) {
-  return ({ pending: '待抢单', assigned: '已分配', accepted: '已接单', processing: '处理中', closed: '已完成' } as any)[s] || s
+  return ({ pending: '待抢单', assigned: '已分配', accepted: '已接单', processing: '处理中', engineering: '工程跟进中', closed: '已完成' } as any)[s] || s
+}
+function resolutionText(t: string) {
+  return ({ DONE: '已完成维修', OUT_OF_SCOPE: '不在服务范围，已沟通商户自行处理', TRANSFER_ENGINEERING: '已移交工程维修跟进' } as any)[t] || t
 }
 function statusType(s: string): 'primary' | 'success' | 'warning' | 'info' | 'danger' {
-  return ({ pending: 'warning', assigned: 'primary', accepted: 'success', processing: 'warning', closed: 'info' } as const)[s] || 'info'
+  return ({ pending: 'warning', assigned: 'primary', accepted: 'success', processing: 'warning', engineering: 'danger', closed: 'info' } as const)[s] || 'info'
 }
 
 onMounted(load)

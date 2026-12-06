@@ -78,6 +78,21 @@ public class RepairTicketController {
         return ApiResponse.ok(service.submit(req, uid, name));
     }
 
+    /** 工程专员：工程跟进中的工单列表。 */
+    @GetMapping("/engineering")
+    @PreAuthorize("hasAuthority('repair.engineering.view')")
+    public ApiResponse<List<com.wanyuecity.energy.repair.entity.RepairTicket>> engineering() {
+        return ApiResponse.ok(service.engineeringTickets());
+    }
+
+    /** 工程专员：提交工程处置结果。 */
+    @PostMapping("/{id}/engineering-close")
+    @PreAuthorize("hasAuthority('repair.engineering.handle')")
+    public ApiResponse<Void> engineeringClose(@PathVariable Long id, @RequestBody RepairCloseRequest req) {
+        service.engineeringClose(id, req, currentUserId(), currentUserName());
+        return ApiResponse.ok(null);
+    }
+
     /** 维修工「我的任务」：进行中 + 今日已完成。 */
     @GetMapping("/my-tasks")
     @PreAuthorize("hasAnyAuthority('repair.claim','repair.accept')")

@@ -10,6 +10,7 @@
               <el-option value="assigned" label="已分配" />
               <el-option value="accepted" label="已接单" />
               <el-option value="processing" label="处理中" />
+              <el-option value="engineering" label="工程跟进中" />
               <el-option value="closed" label="已完成" />
             </el-select>
             <el-input v-model="query.keyword" placeholder="搜索编号/位置/描述" clearable style="width: 200px" @change="load" />
@@ -89,7 +90,7 @@
           type="primary" @click="doStart"
         >开始处理</el-button>
         <el-button
-          v-if="current.status === 'processing' && can('repair.close')"
+          v-if="(current.status === 'accepted' || current.status === 'processing') && can('repair.close')"
           type="success" @click="doClose"
         >完成</el-button>
         <el-button
@@ -98,6 +99,13 @@
         >驳回</el-button>
       </div>
     </el-drawer>
+
+    <RepairCloseDialog
+      v-model="closeDialog"
+      title="完成工单"
+      :loading="closing"
+      @submit="submitClose"
+    />
   </div>
 </template>
 
@@ -108,6 +116,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { repairApi } from '@/api/repair'
 import { useUserStore } from '@/stores/user'
 import { useIsMobile } from '@/composables/useIsMobile'
+import RepairCloseDialog from './RepairCloseDialog.vue'
 
 const userStore = useUserStore()
 const can = (code: string) => userStore.hasPermission(code)
@@ -128,10 +137,10 @@ const query = reactive({
 })
 
 function statusText(s: string) {
-  return { pending: '待抢单', assigned: '已分配', accepted: '已接单', processing: '处理中', closed: '已完成' }[s] || s
+  return { pending: '待抢单', assigned: '已分配', accepted: '已接单', processing: '处理中', engineering: '工程跟进中', closed: '已完成' }[s] || s
 }
 function statusType(s: string): 'primary' | 'success' | 'warning' | 'info' | 'danger' {
-  return ({ pending: 'warning', assigned: 'primary', accepted: 'success', processing: 'warning', closed: 'info' } as const)[s] || 'info'
+  return ({ pending: 'warning', assigned: 'primary', accepted: 'success', processing: 'warning', engineering: 'danger', closed: 'info' } as const)[s] || 'info'
 }
 
 async function load() {
@@ -222,20 +231,29 @@ async function doStart() {
   }
 }
 
-async function doClose() {
+const closeDialog = ref(false)
+const closing = ref(false)
+
+function doClose() {
+  closeDialog.value = true
+}
+
+async function submitClose(payload: { resolutionType: string; resolution: string }) {
+  if (!current.value) return
+  closing.value = true
   try {
-    const { value } = await ElMessageBox.prompt('请填写处理结果', '完成工单', {
-      inputPlaceholder: '如：已更换电容，设备恢复正常',
-      inputValidator: (v: string) => (v && v.trim().length >= 2 ? true : '处理结果至少 2 个字'),
-      confirmButtonText: '确认完成',
-      cancelButtonText: '取消',
+    await repairApi.close(current.value.id, {
+      resolutionType: payload.resolutionType,
+      resolution: payload.resolution,
+      closePhotoUrls: [],
     })
-    await repairApi.close(current.value.id, { resolution: value.trim(), closePhotoUrls: [] })
-    ElMessage.success('工单已完成')
+    ElMessage.success(payload.resolutionType === 'TRANSFER_ENGINEERING' ? '已移交工程跟进' : '处置结果已提交')
+    closeDialog.value = false
     await refreshDetail()
   } catch (e: any) {
-    if (e === 'cancel' || e === 'close') return
-    ElMessage.error(e?.message || '操作失败')
+    ElMessage.error(e?.message || '提交失败')
+  } finally {
+    closing.value = false
   }
 }
 

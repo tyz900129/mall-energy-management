@@ -268,22 +268,73 @@ public class RepairTicketService {
         writeLog(ticketId, "start", "accepted", "processing", userId, userName, "开始处理（视为到场）", null);
     }
 
-    /** 完结。 */
+    /** 完结：三种处置结果；移交工程的单进入 engineering 状态，由工程专员处理。 */
     @Transactional
     public void close(Long ticketId, RepairCloseRequest req, Long userId, String userName) {
         RepairTicket t = ticketMapper.selectById(ticketId);
         if (t == null || !userId.equals(t.getAssigneeUserId()))
             throw new IllegalStateException("非当前指派人，无权完结");
-        t.setStatus("closed");
-        t.setClosedAt(LocalDateTime.now());
+        String type = req.getResolutionType();
+        if (!List.of("DONE", "OUT_OF_SCOPE", "TRANSFER_ENGINEERING").contains(type))
+            throw new IllegalArgumentException("请选择处置结果");
+        String from = t.getStatus();
+        t.setResolutionType(type);
         t.setResolution(req.getResolution());
         t.setClosePhotoUrlsJson(toJson(req.getClosePhotoUrls()));
+        boolean transfer = "TRANSFER_ENGINEERING".equals(type);
+        t.setStatus(transfer ? "engineering" : "closed");
+        t.setClosedAt(transfer ? null : LocalDateTime.now());
         ticketMapper.updateById(t);
 
-        writeLog(ticketId, "close", t.getStatus(), "closed", userId, userName,
-                req.getResolution(), req.getClosePhotoUrls());
+        writeLog(ticketId, transfer ? "transfer_engineering" : "close", from,
+                transfer ? "engineering" : "closed", userId, userName,
+                resolutionLabel(type) + (req.getResolution() == null ? "" : "：" + req.getResolution()),
+                req.getClosePhotoUrls());
+        String content = transfer
+                ? String.format("🏗️ #%s 已移交工程维修跟进\n👉 查看工单：%s", t.getTicketNo(), ticketLink(ticketId))
+                : String.format("🎉 #%s %s，请提交人评价\n👉 查看工单：%s",
+                        t.getTicketNo(), resolutionLabel(type), ticketLink(ticketId));
+        notificationService.notifyConfiguredEvent("REPAIR_COMPLETED", content);
+    }
+
+    /** 工程专员处置移交给工程的工单。 */
+    @Transactional
+    public void engineeringClose(Long ticketId, RepairCloseRequest req, Long userId, String userName) {
+        RepairTicket t = ticketMapper.selectById(ticketId);
+        if (t == null) throw new IllegalArgumentException("工单不存在");
+        if (!"engineering".equals(t.getStatus())) throw new IllegalStateException("该工单不在工程跟进中");
+        String type = req.getResolutionType();
+        if (!List.of("DONE", "OUT_OF_SCOPE").contains(type))
+            throw new IllegalArgumentException("请选择处置结果");
+        LocalDateTime now = LocalDateTime.now();
+        t.setResolutionType(type);
+        t.setResolution(req.getResolution());
+        t.setClosePhotoUrlsJson(toJson(req.getClosePhotoUrls()));
+        t.setStatus("closed");
+        t.setClosedAt(now);
+        ticketMapper.updateById(t);
+        writeLog(ticketId, "engineering_close", "engineering", "closed", userId, userName,
+                resolutionLabel(type) + (req.getResolution() == null ? "" : "：" + req.getResolution()),
+                req.getClosePhotoUrls());
         notificationService.notifyConfiguredEvent("REPAIR_COMPLETED",
-                String.format("🎉 #%s 已完结，请提交人评价\n👉 查看工单：%s", t.getTicketNo(), ticketLink(ticketId)));
+                String.format("✅ #%s 工程跟进完成（%s）\n👉 查看工单：%s",
+                        t.getTicketNo(), resolutionLabel(type), ticketLink(ticketId)));
+    }
+
+    /** 工程跟进中的工单列表。 */
+    public List<RepairTicket> engineeringTickets() {
+        return ticketMapper.selectList(new QueryWrapper<RepairTicket>()
+                .eq("status", "engineering")
+                .orderByAsc("updated_at"));
+    }
+
+    private String resolutionLabel(String type) {
+        return switch (type) {
+            case "DONE" -> "已完成维修";
+            case "OUT_OF_SCOPE" -> "不在服务范围，已沟通商户自行处理";
+            case "TRANSFER_ENGINEERING" -> "已移交工程维修跟进";
+            default -> "已处置";
+        };
     }
 
     // ============ 私有工具 ============

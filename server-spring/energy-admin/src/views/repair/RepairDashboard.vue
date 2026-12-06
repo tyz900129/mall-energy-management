@@ -44,7 +44,7 @@
           </div>
           <div class="ticket-actions">
             <el-button v-if="t.status === 'accepted'" size="small" type="primary" @click="startTask(t)">开始处理</el-button>
-            <el-button v-if="t.status === 'processing'" size="small" type="success" @click="closeTask(t)">完成</el-button>
+            <el-button v-if="t.status === 'accepted' || t.status === 'processing'" size="small" type="success" @click="closeTask(t)">完成</el-button>
             <el-button size="small" type="danger" plain @click="rejectTask(t)">驳回</el-button>
           </div>
         </div>
@@ -99,6 +99,13 @@
         </div>
       </div>
     </el-card>
+
+    <RepairCloseDialog
+      v-model="closeDialog"
+      title="完成工单"
+      :loading="closing"
+      @submit="submitClose"
+    />
   </div>
 </template>
 
@@ -106,6 +113,7 @@
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { repairApi } from '@/api/repair'
+import RepairCloseDialog from './RepairCloseDialog.vue'
 
 const stats = reactive<any>({})
 const pendingTickets = ref<any[]>([])
@@ -140,20 +148,31 @@ async function startTask(t: any) {
   }
 }
 
-async function closeTask(t: any) {
+const closeDialog = ref(false)
+const closing = ref(false)
+const closeTarget = ref<any>(null)
+
+function closeTask(t: any) {
+  closeTarget.value = t
+  closeDialog.value = true
+}
+
+async function submitClose(payload: { resolutionType: string; resolution: string }) {
+  if (!closeTarget.value) return
+  closing.value = true
   try {
-    const { value } = await ElMessageBox.prompt('请填写处理结果', '完成工单', {
-      inputPlaceholder: '如：已更换电容，设备恢复正常',
-      inputValidator: (v: string) => (v && v.trim().length >= 2 ? true : '处理结果至少 2 个字'),
-      confirmButtonText: '确认完成',
-      cancelButtonText: '取消',
+    await repairApi.close(closeTarget.value.id, {
+      resolutionType: payload.resolutionType,
+      resolution: payload.resolution,
+      closePhotoUrls: [],
     })
-    await repairApi.close(t.id, { resolution: value.trim(), closePhotoUrls: [] })
-    ElMessage.success('工单已完成')
+    ElMessage.success(payload.resolutionType === 'TRANSFER_ENGINEERING' ? '已移交工程跟进' : '处置结果已提交')
+    closeDialog.value = false
     load()
   } catch (e: any) {
-    if (e === 'cancel' || e === 'close') return
-    ElMessage.error(e?.message || '操作失败')
+    ElMessage.error(e?.message || '提交失败')
+  } finally {
+    closing.value = false
   }
 }
 
