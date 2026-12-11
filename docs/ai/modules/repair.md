@@ -31,6 +31,8 @@
 | POST | `/tickets/{id}/reject` | `repair.reject` |
 | POST | `/tickets/{id}/close` | `repair.close` |
 | GET | `/api/v1/repair/dashboard`、`/stats/*` | `repair.stats.view` |
+| GET | `/api/v1/repair/stats/by-dept` | `repair.stats.view`；按部门/商户名称分组，每行附 `sources`（铺位扫码/商户扫码/公共区域）来源分布 |
+| GET | `/api/v1/repair/stats/video-self-help` | `repair.stats.view`；视频观看/解决次数、解决率与各视频明细（`repair_video_feedback`） |
 | CRUD | `/api/v1/repair/config/video-rules`、`/keywords`、`/locations` | 读 `repair.config.view` / 写 `repair.config.manage` |
 | GET | `/api/v1/repair/public/entry-options` | 公开，返回楼层列表 + 启用的自定义位置 |
 | GET | `/api/v1/repair/public/board` | 公开，排队概况：待维修/处理中数量 + 处理中「脱敏维修员 → 单号」 |

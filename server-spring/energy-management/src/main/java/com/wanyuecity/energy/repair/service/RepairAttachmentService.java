@@ -1,5 +1,6 @@
 package com.wanyuecity.energy.repair.service;
 
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.wanyuecity.energy.core.BizException;
 import com.wanyuecity.energy.verification.entity.Attachment;
 import com.wanyuecity.energy.verification.mapper.AttachmentMapper;
@@ -17,8 +18,10 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -103,6 +106,16 @@ public class RepairAttachmentService {
             String sha = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
             String ext = mime.equals("video/webm") ? ".webm" : mime.equals("video/quicktime") ? ".mov" : ".mp4";
             Path root = Path.of(baseDir).toAbsolutePath().normalize();
+            // 同一文件重复上传时按 sha256 直接复用，避免重复落盘
+            Attachment existed = attachmentMapper.selectOne(new QueryWrapper<Attachment>()
+                    .eq("file_type", "VIDEO")
+                    .eq("sha256", sha)
+                    .last("limit 1"));
+            if (existed != null && Files.isRegularFile(root.resolve(existed.getStoragePath()).normalize())) {
+                Map<String, Object> body = new LinkedHashMap<>();
+                body.put("url", "/api/v1/repair/videos/" + existed.getId());
+                return body;
+            }
             Path dir = root.resolve(LocalDate.now().toString()).resolve("repair-video").normalize();
             if (!dir.startsWith(root)) throw BizException.badRequest("invalid storage path");
             Files.createDirectories(dir);
@@ -128,6 +141,24 @@ public class RepairAttachmentService {
         } catch (IOException | NoSuchAlgorithmException e) {
             throw new BizException("failed to store video: " + e.getClass().getSimpleName());
         }
+    }
+
+    /** 已上传教学视频列表，供配置页下拉选择。 */
+    public List<Map<String, Object>> listVideos() {
+        List<Attachment> list = attachmentMapper.selectList(new QueryWrapper<Attachment>()
+                .eq("file_type", "VIDEO")
+                .orderByDesc("id"));
+        List<Map<String, Object>> result = new ArrayList<>(list.size());
+        for (Attachment a : list) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("id", a.getId());
+            m.put("fileName", a.getFileName());
+            m.put("fileSize", a.getFileSize());
+            m.put("uploadedAt", a.getUploadedAt());
+            m.put("url", "/api/v1/repair/videos/" + a.getId());
+            result.add(m);
+        }
+        return result;
     }
 
     public ResourceContent readVideo(Long id) {

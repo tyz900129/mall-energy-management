@@ -73,24 +73,91 @@ public class RepairStatsService {
         return result;
     }
 
-    /** 按部门统计（用 dept_id 分组，名字后续 join sys_dept；这里先返回 id）。 */
+    /** 按部门统计：解析部门/商户名称，并附带报修数据来源分布。 */
     public List<Map<String, Object>> byDept(String period, String date) {
         LocalDateTime[] r = range(period, date);
         List<RepairTicket> tickets = ticketMapper.selectList(
                 new QueryWrapper<RepairTicket>().between("created_at", r[0], r[1]));
-        Map<String, Long> counts = tickets.stream()
-                .collect(Collectors.groupingBy(t ->
-                        t.getDeptId() != null ? "部门" + t.getDeptId() :
-                        (t.getMerchantId() != null ? "商户" + t.getMerchantId() : "其他"),
-                        Collectors.counting()));
-        return counts.entrySet().stream()
-                .sorted(Map.Entry.<String, Long>comparingByValue().reversed())
+        Map<Long, String> deptNames = nameMap("select id, name from sys_dept");
+        Map<Long, String> merchantNames = nameMap("select id, merchant_name from merchant");
+        Map<String, List<RepairTicket>> grouped = tickets.stream().collect(Collectors.groupingBy(t -> {
+            if (t.getDeptId() != null) return deptNames.getOrDefault(t.getDeptId(), "部门" + t.getDeptId());
+            if (t.getMerchantId() != null) return merchantNames.getOrDefault(t.getMerchantId(), "商户" + t.getMerchantId());
+            return "未指定部门";
+        }));
+        return grouped.entrySet().stream()
+                .sorted(Comparator.comparingInt((Map.Entry<String, List<RepairTicket>> e) -> e.getValue().size()).reversed())
                 .map(e -> {
                     Map<String, Object> m = new HashMap<>();
                     m.put("name", e.getKey());
-                    m.put("count", e.getValue());
+                    m.put("count", e.getValue().size());
+                    Map<String, Long> sources = new LinkedHashMap<>();
+                    e.getValue().stream()
+                            .collect(Collectors.groupingBy(t -> sourceLabel(t.getSubmitSource()), Collectors.counting()))
+                            .entrySet().stream()
+                            .sorted(Map.Entry.<String, Long>comparingByValue().reversed())
+                            .forEach(x -> sources.put(x.getKey(), x.getValue()));
+                    m.put("sources", sources);
                     return m;
                 }).toList();
+    }
+
+    /** 报修数据来源文案。 */
+    private static final Map<String, String> SOURCE_LABELS = Map.of(
+            "STALL_QR", "铺位扫码",
+            "MERCHANT_QR", "商户扫码",
+            "PUBLIC", "公共区域");
+
+    private String sourceLabel(String source) {
+        if (source == null || source.isBlank()) return "未知来源";
+        return SOURCE_LABELS.getOrDefault(source, source);
+    }
+
+    private Map<Long, String> nameMap(String sql) {
+        Map<Long, String> map = new HashMap<>();
+        try {
+            jdbcTemplate.query(sql, rs -> {
+                long id = rs.getLong(1);
+                String name = rs.getString(2);
+                if (!rs.wasNull() && name != null && !name.isBlank()) map.put(id, name);
+            });
+        } catch (Exception ignored) {
+            // 名称解析失败时回退为「部门{id}」
+        }
+        return map;
+    }
+
+    /** 教学视频自助解决统计：观看/解决次数、解决率，以及各视频明细。 */
+    public Map<String, Object> videoSelfHelp(String period, String date) {
+        LocalDateTime[] r = range(period, date);
+        Long watched = jdbcTemplate.queryForObject(
+                "select count(*) from repair_video_feedback where created_at between ? and ?",
+                Long.class, r[0], r[1]);
+        Long solved = jdbcTemplate.queryForObject(
+                "select count(*) from repair_video_feedback where solved = 1 and created_at between ? and ?",
+                Long.class, r[0], r[1]);
+        List<Map<String, Object>> rules = jdbcTemplate.queryForList(
+                "select r.id as videoRuleId, r.title, r.keyword, count(f.id) as watched, "
+                        + "coalesce(sum(case when f.solved = 1 then 1 else 0 end), 0) as solved "
+                        + "from repair_video_rule r left join repair_video_feedback f "
+                        + "on f.video_rule_id = r.id and f.created_at between ? and ? "
+                        + "group by r.id, r.title, r.keyword having watched > 0 "
+                        + "order by solved desc, watched desc",
+                r[0], r[1]);
+        for (Map<String, Object> m : rules) {
+            long w = ((Number) m.get("watched")).longValue();
+            long s = ((Number) m.get("solved")).longValue();
+            m.put("solvedRate", w == 0 ? 0 : Math.round(s * 1000.0 / w) / 10.0);
+        }
+        long totalWatched = watched == null ? 0 : watched;
+        long totalSolved = solved == null ? 0 : solved;
+        Map<String, Object> result = new HashMap<>();
+        result.put("watched", totalWatched);
+        result.put("solved", totalSolved);
+        result.put("solvedRate", totalWatched == 0 ? 0
+                : Math.round(totalSolved * 1000.0 / totalWatched) / 10.0);
+        result.put("rules", rules);
+        return result;
     }
 
     /** 按楼层统计。 */

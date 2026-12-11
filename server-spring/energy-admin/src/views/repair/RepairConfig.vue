@@ -128,12 +128,27 @@
         <el-form-item label="视频标题" required><el-input v-model="videoForm.title" /></el-form-item>
         <el-form-item label="上传视频">
           <el-upload :show-file-list="false" :http-request="uploadVideoFile" accept="video/mp4,video/webm,video/quicktime">
-            <el-button :loading="videoUploading">选择视频并上传</el-button>
+            <el-button :loading="videoUploading">{{ videoUploading ? '上传中 ' + uploadPercent + '%' : '选择视频并上传' }}</el-button>
           </el-upload>
           <span v-if="videoForm.videoUrl" class="uploaded-tip">{{ videoForm.videoUrl }}</span>
         </el-form-item>
-        <el-form-item label="视频地址" required>
-          <el-input v-model="videoForm.videoUrl" placeholder="上传后自动填入，也可粘贴外链" />
+        <el-form-item label="视频来源" required>
+          <el-select
+            v-model="videoForm.videoUrl"
+            filterable
+            placeholder="从已上传视频中选择"
+            style="width: 100%"
+          >
+            <el-option
+              v-for="v in uploadedVideos"
+              :key="v.id"
+              :value="v.url"
+              :label="`${v.fileName} · ${fmtSize(v.fileSize)} · ${v.uploadedAt}`"
+            />
+          </el-select>
+          <div v-if="videoForm.videoUrl && !isUploadedUrl(videoForm.videoUrl)" class="uploaded-tip warn">
+            当前地址不在已上传列表中：{{ videoForm.videoUrl }}（历史路径，请重新选择）
+          </div>
         </el-form-item>
         <el-form-item label="封面地址"><el-input v-model="videoForm.thumbnailUrl" /></el-form-item>
         <el-form-item label="分类">
@@ -217,15 +232,38 @@ const locations = ref<any[]>([])
 
 const videoDialog = ref(false)
 const videoUploading = ref(false)
+const uploadPercent = ref(0)
+const uploadedVideos = ref<any[]>([])
+
+function fmtSize(n?: number) {
+  if (!n) return '-'
+  return (n / 1024 / 1024).toFixed(1) + ' MB'
+}
+function isUploadedUrl(url: string) {
+  return uploadedVideos.value.some((v) => v.url === url)
+}
+async function loadUploadedVideos() {
+  try {
+    uploadedVideos.value = (await repairApi.configVideos()) || []
+  } catch {
+    uploadedVideos.value = []
+  }
+}
 
 async function uploadVideoFile(opt: any) {
+  if (opt.file && opt.file.size > 200 * 1024 * 1024) {
+    ElMessage.warning('视频不能超过 200MB')
+    return
+  }
   const fd = new FormData()
   fd.append('file', opt.file)
   videoUploading.value = true
+  uploadPercent.value = 0
   try {
-    const res = await repairApi.uploadVideo(fd)
+    const res = await repairApi.uploadVideo(fd, (p) => { uploadPercent.value = p })
+    await loadUploadedVideos()
     videoForm.videoUrl = res.url
-    ElMessage.success('视频已上传')
+    ElMessage.success('视频已上传，已自动选中')
   } catch (e: any) {
     ElMessage.error(e?.message || '视频上传失败')
   } finally {
@@ -263,6 +301,7 @@ function openVideo(row?: any) {
     ? { ...row }
     : { category: 'OTH', dangerLevel: 'NORMAL', sort: 0, enabled: 1 })
   videoDialog.value = true
+  loadUploadedVideos()
 }
 async function saveVideo() {
   saving.value = true
@@ -380,4 +419,5 @@ onMounted(() => { loadAll(); loadQrOptions() })
 .toolbar { margin-bottom: 12px; }
 .empty-tip { color: #909399; font-size: 13px; margin-top: 8px; }
 .uploaded-tip { margin-left: 10px; font-size: 12px; color: #67c23a; }
+.uploaded-tip.warn { margin-left: 0; color: #e6a23c; }
 </style>

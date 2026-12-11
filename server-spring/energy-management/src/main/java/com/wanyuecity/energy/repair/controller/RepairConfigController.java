@@ -9,6 +9,7 @@ import com.wanyuecity.energy.core.BizException;
 import com.wanyuecity.energy.repair.entity.RepairCustomLocation;
 import com.wanyuecity.energy.repair.entity.RepairKeywordDict;
 import com.wanyuecity.energy.repair.entity.RepairVideoRule;
+import com.wanyuecity.energy.repair.service.RepairAttachmentService;
 import com.wanyuecity.energy.repair.service.RepairConfigService;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +22,7 @@ import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 
 /** 报修配置管理：教学视频规则、关键词词典、自定义位置。 */
 @RestController
@@ -29,6 +31,7 @@ import java.util.List;
 public class RepairConfigController {
 
     private final RepairConfigService service;
+    private final RepairAttachmentService attachmentService;
 
     @Value("${energy.public-base-url:https://direct.apperload.com:8443}")
     private String publicBaseUrl;
@@ -39,6 +42,13 @@ public class RepairConfigController {
     @PreAuthorize("hasAuthority('repair.config.view')")
     public ApiResponse<List<RepairVideoRule>> listVideoRules() {
         return ApiResponse.ok(service.listVideoRules());
+    }
+
+    /** 已上传视频列表：配置页从列表选择，避免手填路径。 */
+    @GetMapping("/video-list")
+    @PreAuthorize("hasAuthority('repair.config.view')")
+    public ApiResponse<List<Map<String, Object>>> listUploadedVideos() {
+        return ApiResponse.ok(attachmentService.listVideos());
     }
 
     @PostMapping("/video-rules")
