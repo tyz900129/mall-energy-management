@@ -6,11 +6,14 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDate;
+
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class PatrolScheduler {
     private final PatrolService service;
+    private final PatrolNotifyService patrolNotifyService;
     private final MigrationMaintenance migrationMaintenance;
 
     @Scheduled(cron = "0 0 8 * * ?", zone = "Asia/Shanghai")
@@ -40,6 +43,17 @@ public class PatrolScheduler {
             service.scanOverdue();
         } catch (Exception ex) {
             log.error("patrol overdue scan failed: {}", ex.getMessage(), ex);
+        }
+    }
+
+    /** 每日 21:00 推送整改完成汇总给干部群（PATROL_DAILY_SUMMARY）。 */
+    @Scheduled(cron = "0 0 21 * * ?", zone = "Asia/Shanghai")
+    public void dailySummary() {
+        if (migrationMaintenance.isActive()) return;
+        try {
+            patrolNotifyService.pushDailySummary(LocalDate.now());
+        } catch (Exception ex) {
+            log.error("patrol daily summary failed: {}", ex.getMessage(), ex);
         }
     }
 }

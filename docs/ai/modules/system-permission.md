@@ -17,6 +17,9 @@
 - V115 补授：`system.dept.view` 授予 9 个领导角色（`OPS_PATROL_MANAGER`、`APPLICANT`、`CS_MANAGER`、`WY_SB_KZ/WY_AB_KZ/WY_BJ_KZ`、`WY_SB_BZ/WY_AB_BZ/WY_BJ_BZ`），解决任务日历部门树 403；`system.webhook.view` 授予 `WY_SB_KZ`、`WY_SB_BZ`，解决巡检计划读取 Webhook 配置 403。普通员工仍未授 `system.dept.view`。
 - 用户批量导入导出（`SysUserExcelService`）：
   - `GET /api/v1/users/import/template`（`system.user.manage`）
+    - 模板 F 列「部门名称」、G 列「角色编码」为下拉枚举：下载时实时读取 `sys_department`（`deleted_at IS NULL`，按 `sort_order, id`）与 `sys_role`（`is_assignable=1` 且非 `SUPER_ADMIN`，按 `code`），均去重
+    - 枚举值写入隐藏工作表「选项」，通过命名区域 `DEPT_LIST` / `ROLE_LIST` 引用，规避 Excel 列表公式 255 字符上限；示例行取枚举首项
+    - 下拉仅作填写引导，导入端仍按名称/编码严格校验，手填旧模板保持兼容
   - `POST /api/v1/users/import`（默认 `dryRun=true`，`system.user.manage`）
   - `GET /api/v1/users/import/errors`、`GET /api/v1/users/import/credentials`（一次性 token，`system.user.manage`）
   - `GET /api/v1/users/export`（`system.user.view`）
@@ -54,4 +57,4 @@ mvn -Dtest=Sys*Test test
 
 ## 最后核对
 
-2026-11-18 / main（V115 领导角色补授 system.dept.view 与 system.webhook.view）
+2026-12-02 / feat/full-tree-20261128（用户导入模板部门/角色下拉枚举）

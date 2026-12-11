@@ -380,26 +380,84 @@ function makeLabelCanvas(pngBlob: Blob, lines: string[], preset: keyof typeof NI
 
     const img = new Image()
     img.onload = () => {
-      // QR 占左侧正方形区域，右侧是文字
-      const qrSize = Math.round(Math.min(W * 0.55, H * 0.55))
-      const qrX = Math.round(W * 0.06)
-      const qrY = Math.round(H * 0.08)
-      ctx.drawImage(img, qrX, qrY, qrSize, qrSize)
-
       ctx.fillStyle = '#000'
-      const textX = qrX + qrSize + Math.round(W * 0.06)
-      const textTop = qrY
-      const lineHeight = Math.round(H / (lines.length + 2))
-      ctx.textAlign = 'left'
-      ctx.textBaseline = 'top'
-      lines.forEach((line, i) => {
-        ctx.font = `bold ${Math.round(lineHeight * 0.6)}px "Microsoft YaHei", sans-serif`
-        // 超长截断
-        const maxW = Math.max(W - textX, W * 0.9) - textX
-        let text = line
-        while (ctx.measureText(text).width > maxW && text.length > 0) text = text.slice(0, -1) + '…'
-        ctx.fillText(text, textX, textTop + Math.round(lineHeight * (i + 0.3)))
-      })
+      const drawLabel = (cw: number, ch: number) => {
+        const qs = Math.round(Math.min(cw * 0.5, ch * 0.8))
+        const qx = Math.round(cw * 0.02)
+        const qy = Math.round((ch - qs) / 2)
+        ctx.drawImage(img, qx, qy, qs, qs)
+        const tx = qx + qs + Math.round(cw * 0.03)
+        const taw = cw - tx - Math.round(cw * 0.02)
+        const top = Math.round(ch * 0.08)
+        const lh = Math.round((ch * 0.84) / Math.max(lines.length, 1))
+        ctx.textAlign = 'left'
+        ctx.textBaseline = 'top'
+        const fp = Math.round(lh * 0.55)
+        ctx.font = `bold ${fp}px "Microsoft YaHei", sans-serif`
+        const mw = Math.max(taw - 5, taw * 0.95)
+        lines.forEach((line, i) => {
+          let text = line
+          let fs = fp
+          while (fs > 8 && ctx.measureText(text).width > mw) { fs--; ctx.font = `bold ${fs}px "Microsoft YaHei", sans-serif` }
+          const fw = ctx.measureText(text).width
+          if (fw > mw) {
+            const ratio = mw / fw
+            let cut = Math.floor(text.length * ratio * 0.95)
+            while (cut > 1 && ctx.measureText(text.slice(0, cut)).width > mw) cut--
+            text = text.slice(0, cut) + '…'
+          }
+          ctx.fillText(text, tx, top + lh * i)
+          ctx.font = `bold ${fp}px "Microsoft YaHei", sans-serif`
+        })
+      }
+
+      if (spec.labelType?.includes('50x70')) {
+        // 50×70：画布 384(横跨打印头 48mm) × 559(走纸 70mm)
+        // 按像素布局：二维码 360×360 居中偏上（右旋 90°），文字块在下方（整体右旋 180°）
+        const PAD = 12                        // 四周留白 12px ≈ 1.5mm
+        const GAP = 18                        // 二维码与文字间距 18px ≈ 2.25mm
+        const qs = W - PAD * 2                // 360px ≈ 45mm（原 235px，放大 53%）
+        const qx = PAD
+        const qy = PAD
+
+        // 二维码：绕自身中心右旋 90°
+        ctx.save()
+        ctx.translate(qx + qs / 2, qy + qs / 2)
+        ctx.rotate(Math.PI / 2)
+        ctx.drawImage(img, -qs / 2, -qs / 2, qs, qs)
+        ctx.restore()
+
+        // 文字块：二维码下方，整块绕块中心右旋 180°
+        const textTop = qy + qs + GAP        // 390
+        const textH = H - textTop - PAD      // 559-390-12 = 157
+        const lineHeight = Math.floor(textH / Math.max(lines.length, 1))
+        const baseFont = Math.min(Math.round(lineHeight * 0.72), 72)
+        const maxW = W - PAD * 2             // 360
+        const totalH = lineHeight * lines.length
+        ctx.save()
+        ctx.translate(W / 2, textTop + textH / 2)
+        ctx.rotate(Math.PI)
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'middle'
+        lines.forEach((line, i) => {
+          let text = line
+          let fs = baseFont
+          ctx.font = `bold ${fs}px "Microsoft YaHei", sans-serif`
+          while (fs > 8 && ctx.measureText(text).width > maxW) { fs--; ctx.font = `bold ${fs}px "Microsoft YaHei", sans-serif` }
+          const fw = ctx.measureText(text).width
+          if (fw > maxW) {
+            const ratio = maxW / fw
+            let cut = Math.floor(text.length * ratio * 0.95)
+            while (cut > 1 && ctx.measureText(text.slice(0, cut)).width > maxW) cut--
+            text = text.slice(0, cut) + '…'
+          }
+          // 行在各自槽位内垂直居中
+          ctx.fillText(text, 0, i * lineHeight - totalH / 2 + lineHeight / 2)
+        })
+        ctx.restore()
+      } else {
+        drawLabel(W, H)
+      }
       resolve(c)
     }
     img.onerror = reject

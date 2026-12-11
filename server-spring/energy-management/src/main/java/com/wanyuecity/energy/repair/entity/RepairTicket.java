@@ -44,6 +44,8 @@ public class RepairTicket {
     private LocalDateTime arrivedAt;
     private LocalDateTime closedAt;
     private String resolution;
+    /** DONE / OUT_OF_SCOPE / TRANSFER_ENGINEERING */
+    private String resolutionType;
     private String closePhotoUrlsJson;
     private Integer satisfaction;
     /** 0普通 / 1提醒主管 / 2加急值班经理 */

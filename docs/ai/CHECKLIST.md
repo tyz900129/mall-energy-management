@@ -13,7 +13,7 @@
 ## 新增 / 修改接口
 
 - [ ] 在 `security/RequestPermissionResolver` 登记路径 → 权限码；未登记的 `/api/v1/**` 默认 403。
-- [ ] 使用权限码鉴权，未硬编码角色名。
+- [ ] 使用权限码鉴权，未硬编码角色名（仅数据范围/身份场景可判角色，且已写注释说明原因）。
 - [ ] 更新对应模块卡的“接口”段（路径、权限码、入口方法）。
 - [ ] `python scripts/ai/generate-context.py` 刷新 `generated/api-map.md`。
 - [ ] `python scripts/ai/check-context.py` 通过。
@@ -42,6 +42,14 @@
 
 - [ ] 有二次确认，且使用对应 `*.delete` 权限码（高危仅 SUPER_ADMIN）。
 - [ ] 级联清理了关联数据与文件。
+
+## 部署前（无备份不得部署）
+
+- [ ] 已做**全库 dump**：`mysqldump --single-transaction --no-tablespaces --default-character-set=utf8mb4`，gzip 到备份目录，文件名带时间戳。
+- [ ] 备份已校验：`gzip -t` 通过、dump 内 `CREATE TABLE` 数量与实际表数一致、含 `Dump completed`；校验不过即停止部署。
+- [ ] **回滚锚点三样齐全**：旧镜像 tag（或 ID）、旧 war（或构建产物）、`docker-compose.yml` 备份，均有文件名与时间戳。
+- [ ] 回滚命令已在上线前写好，并随部署报告给出（含停服影响说明）。
+- [ ] 部署后已实测关键接口（不得出现 500），并记录停服秒数、镜像 tag/ID、库版本。
 
 ## 文档
 

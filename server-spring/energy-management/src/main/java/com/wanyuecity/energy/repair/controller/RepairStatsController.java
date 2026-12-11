@@ -48,4 +48,10 @@ public class RepairStatsController {
                                                                @RequestParam(required = false) String date) {
         return ApiResponse.ok(statsService.keywordCloud(period, date));
     }
+
+    @GetMapping("/stats/video-self-help")
+    public ApiResponse<Map<String, Object>> videoSelfHelp(@RequestParam(defaultValue = "day") String period,
+                                                          @RequestParam(required = false) String date) {
+        return ApiResponse.ok(statsService.videoSelfHelp(period, date));
+    }
 }

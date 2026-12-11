@@ -1,8 +1,8 @@
 # AGENTS.md — 万悦城后勤管理系统
 
-> 本文件是 AI 协作的唯一规则源。任何 AI 在修改本仓库前，先读完本文件，再按 §6 路由到对应模块卡。
+> 本文件是 AI 协作的规则主源。优先级：用户明确指令 > 代码事实 > 本文件 > `docs/ai/` > `README`。任何 AI 在修改本仓库前，先读完本文件，再按 §6 路由到对应模块卡。
 > 优先级：**用户本轮明确指令 > 代码与数据库的客观事实 > 本文件 > docs/ai/** > README.md / 旧文档**。
-> 核对锚点：2026-11-28 ｜ main ｜ Flyway 最高 V118 ｜ 权限码模型已并入 main
+> 核对锚点：2026-11-29 ｜ main ｜ Flyway 最高 V119 ｜ 权限码模型已并入 main
 
 ---
 
@@ -15,7 +15,7 @@
 |---|---|
 | 后端 | `server-spring/energy-management`，Java 17 / Spring Boot 3.3.5 / MyBatis-Plus / MySQL 8 / Flyway |
 | 前端 | `server-spring/energy-admin`，Vue 3 / TypeScript / Vite / Element Plus / Pinia |
-| 迁移 | `server-spring/energy-management/src/main/resources/db/migration`，当前最高 V118 |
+| 迁移 | `server-spring/energy-management/src/main/resources/db/migration`，当前最高 V119 |
 | 部署 | Docker Compose；220 生产、225 开发（细节不在本文件） |
 | 代码规模 | 约 385 个 Java 文件、57 个 Controller、90 个前端页面 |
 
@@ -67,6 +67,11 @@ npm run build   # vue-tsc --noEmit && vite build
     手机端按 768px 断点适配，保证缩略图排列、可点区域与手势操作符合移动端视觉与交互习惯。
 15. **记录中只展示人员姓名**：操作日志、任务记录、导出与通知一律用人员姓名（`display_name`），不得显示登录账号 `username`；
     无姓名时用“未分配”“系统”等占位，禁止把账号名当人名展示。
+16. **部署前必须有备份，否则不得部署**（"无备份不部署"）。每次部署前必须完成三件事并记录在交付报告中：
+    - **全库 dump**：`mysqldump --single-transaction --no-tablespaces --default-character-set=utf8mb4`，gzip 存到服务器备份目录，文件名带时间戳；
+      必须校验 `gzip -t` 通过、dump 内 `CREATE TABLE` 数量与实际表数一致、含 `Dump completed`。备份失败或校验不过 → **立即停止部署**。
+    - **回滚锚点三样齐全**：旧镜像 tag（或镜像 ID）、旧 war（或构建产物）、`docker-compose.yml` 备份，三者都要有明确文件名与时间戳。
+    - **回滚命令必须在上线前写好**，并随部署报告一并给出（含停服影响说明）。
 
 ---
 
@@ -122,6 +127,7 @@ npm run build   # vue-tsc --noEmit && vite build
 | 设施巡检 / 设备台账 / 任务中心日历 | `docs/ai/modules/inspection.md` |
 | 门禁 / 访客 / 通行记录 | `docs/ai/modules/access.md` |
 | 营运巡场 | `docs/ai/modules/ops-patrol.md` |
+| 报修 / 维修工单 / 维修配置 | `docs/ai/modules/repair.md` |
 | 用户 / 角色 / 组织 / 字典 / Webhook / 权限 | `docs/ai/modules/system-permission.md` |
 | 新增接口 | 本文件 §3 + §5 + `RequestPermissionResolver` + 参考 Controller |
 | 新增页面 | `src/router/menu.ts` + 参考页面 + 对应模块卡 |

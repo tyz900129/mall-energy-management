@@ -8,6 +8,16 @@
       </div>
     </div>
 
+    <!-- 报修入口：复用当前铺位码 token，无需另发码 -->
+    <div class="card action-card" @click="goRepair">
+      <div class="action-icon">🛠️</div>
+      <div class="action-body">
+        <div class="action-title">我要报修</div>
+        <div class="action-sub">设备/水电/空调故障，拍照描述即可提交</div>
+      </div>
+      <div class="action-arrow">›</div>
+    </div>
+
     <!-- 仓库：显示周期巡检 + 联合巡检入口 -->
     <template v-if="isWarehouse">
       <div v-for="s in qrScenes" :key="s.scene" class="card action-card" @click="openQrInspection(s)">
@@ -255,6 +265,7 @@ function sceneLabel(s: any) {
 }
 
 function login() { router.push({ path: '/login', query: { redirect: route.fullPath } }) }
+function goRepair() { router.push({ path: '/repair/submit', query: { token } }) }
 
 async function openClearance() {
   const [p, t]: any[] = await Promise.all([operationClearanceApi.period(), operationTemplateApi.stall(token)])

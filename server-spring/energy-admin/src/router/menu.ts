@@ -98,11 +98,13 @@ export const MENU_GROUPS: MenuGroup[] = [
   },
   {
     key: 'repair-management', title: '报修管理', icon: Tools,
-    anyOf: ['repair.view', 'repair.stats.view'],
+    anyOf: ['repair.view', 'repair.stats.view', 'repair.engineering.view'],
     items: [
       { path: '/repair/dashboard', title: '维修工作台', permission: 'repair.view' },
       { path: '/repair/tickets', title: '报修工单', permission: 'repair.view' },
-      { path: '/repair/stats', title: '维修数据仪表盘', permission: 'repair.stats.view' }
+      { path: '/repair/engineering', title: '工程跟进', permission: 'repair.engineering.view' },
+      { path: '/repair/stats', title: '维修数据仪表盘', permission: 'repair.stats.view' },
+      { path: '/repair/config', title: '报修配置', permission: 'repair.config.view' }
     ]
   },
   {

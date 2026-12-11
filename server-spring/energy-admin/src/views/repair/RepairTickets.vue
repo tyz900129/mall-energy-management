@@ -6,10 +6,11 @@
           <span>报修工单</span>
           <div class="filters">
             <el-select v-model="query.status" placeholder="状态" clearable style="width: 120px" @change="load">
-              <el-option value="pending" label="待抢单" />
+              <el-option value="pending" label="待接单" />
               <el-option value="assigned" label="已分配" />
               <el-option value="accepted" label="已接单" />
               <el-option value="processing" label="处理中" />
+              <el-option value="engineering" label="工程跟进中" />
               <el-option value="closed" label="已完成" />
             </el-select>
             <el-input v-model="query.keyword" placeholder="搜索编号/位置/描述" clearable style="width: 200px" @change="load" />
@@ -37,9 +38,17 @@
           </template>
         </el-table-column>
         <el-table-column prop="createdAt" label="提交时间" width="160" />
-        <el-table-column label="操作" width="120" fixed="right">
+        <el-table-column label="操作" width="220" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" size="small" @click="showDetail(row)">详情</el-button>
+            <el-button
+              v-if="can('repair.accept') && row.status === 'accepted'"
+              link type="success" size="small" @click="start(row)"
+            >开始处理</el-button>
+            <el-button
+              v-if="can('repair.reject') && row.status !== 'closed'"
+              link type="danger" size="small" @click="reject(row)"
+            >驳回</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -55,7 +64,7 @@
     </el-card>
 
     <!-- 详情抽屉 -->
-    <el-drawer v-model="drawer" :title="`工单 #${current?.ticketNo}`" size="40%">
+    <el-drawer v-model="drawer" :title="`工单 #${current?.ticketNo}`" :size="isMobile ? '100%' : '40%'">
       <el-descriptions v-if="current" :column="1" border>
         <el-descriptions-item label="位置">{{ current.floorName }} {{ current.locationText }}</el-descriptions-item>
         <el-descriptions-item label="问题">{{ current.title }}</el-descriptions-item>
@@ -64,15 +73,55 @@
         <el-descriptions-item label="状态">
           <el-tag :type="statusType(current.status)">{{ statusText(current.status) }}</el-tag>
         </el-descriptions-item>
+        <el-descriptions-item v-if="current.arrivedAt" label="到场时间">{{ current.arrivedAt }}</el-descriptions-item>
         <el-descriptions-item v-if="current.resolution" label="处理结果">{{ current.resolution }}</el-descriptions-item>
       </el-descriptions>
+      <div v-if="current" class="drawer-actions">
+        <el-button
+          v-if="current.status === 'pending' && can('repair.claim')"
+          type="primary" @click="doClaim"
+        >接单</el-button>
+        <el-button
+          v-if="current.status === 'assigned' && can('repair.accept')"
+          type="success" @click="doAccept"
+        >接单</el-button>
+        <el-button
+          v-if="current.status === 'accepted' && can('repair.accept')"
+          type="primary" @click="doStart"
+        >开始处理</el-button>
+        <el-button
+          v-if="(current.status === 'accepted' || current.status === 'processing') && can('repair.close')"
+          type="success" @click="doClose"
+        >完成</el-button>
+        <el-button
+          v-if="current.status !== 'closed' && can('repair.reject')"
+          type="danger" plain @click="doReject"
+        >驳回</el-button>
+      </div>
     </el-drawer>
+
+    <RepairCloseDialog
+      v-model="closeDialog"
+      title="完成工单"
+      :loading="closing"
+      @submit="submitClose"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { repairApi } from '@/api/repair'
+import { useUserStore } from '@/stores/user'
+import { useIsMobile } from '@/composables/useIsMobile'
+import RepairCloseDialog from './RepairCloseDialog.vue'
+
+const userStore = useUserStore()
+const can = (code: string) => userStore.hasPermission(code)
+const route = useRoute()
+const isMobile = useIsMobile()
 
 const loading = ref(false)
 const list = ref<any[]>([])
@@ -88,10 +137,10 @@ const query = reactive({
 })
 
 function statusText(s: string) {
-  return { pending: '待抢单', assigned: '已分配', accepted: '已接单', processing: '处理中', closed: '已完成' }[s] || s
+  return { pending: '待接单', assigned: '已分配', accepted: '已接单', processing: '处理中', engineering: '工程跟进中', closed: '已完成' }[s] || s
 }
 function statusType(s: string): 'primary' | 'success' | 'warning' | 'info' | 'danger' {
-  return ({ pending: 'warning', assigned: 'primary', accepted: 'success', processing: 'warning', closed: 'info' } as const)[s] || 'info'
+  return ({ pending: 'warning', assigned: 'primary', accepted: 'success', processing: 'warning', engineering: 'danger', closed: 'info' } as const)[s] || 'info'
 }
 
 async function load() {
@@ -110,10 +159,118 @@ function showDetail(row: any) {
   drawer.value = true
 }
 
-onMounted(load)
+async function start(row: any) {
+  try {
+    await repairApi.start(row.id)
+    ElMessage.success('已开始处理（视为到场）')
+    await load()
+  } catch (e: any) {
+    ElMessage.error(e?.message || '操作失败')
+  }
+}
+
+async function reject(row: any) {
+  try {
+    const { value } = await ElMessageBox.prompt('请输入驳回原因（可留空）', '驳回工单', {
+      inputPlaceholder: '如：位置描述不清、重复报修',
+      confirmButtonText: '确定驳回',
+      cancelButtonText: '取消',
+    })
+    await repairApi.reject(row.id, { reason: value || '' })
+    ElMessage.success('已驳回，工单回到待接单')
+    await load()
+  } catch (e: any) {
+    if (e === 'cancel' || e === 'close') return
+    ElMessage.error(e?.message || '驳回失败')
+  }
+}
+
+async function openById(id: number) {
+  try {
+    current.value = await repairApi.detail(id)
+    drawer.value = true
+  } catch { /* 工单不存在或无权查看 */ }
+}
+
+async function refreshDetail() {
+  if (current.value?.id) {
+    try {
+      current.value = await repairApi.detail(current.value.id)
+    } catch { /* silent */ }
+  }
+  await load()
+}
+
+async function doClaim() {
+  try {
+    await repairApi.claim(current.value.id)
+    ElMessage.success('接单成功')
+    await refreshDetail()
+  } catch (e: any) {
+    ElMessage.error(e?.message || '这单刚被别人接了')
+  }
+}
+
+async function doAccept() {
+  try {
+    await repairApi.accept(current.value.id)
+    ElMessage.success('已接单')
+    await refreshDetail()
+  } catch (e: any) {
+    ElMessage.error(e?.message || '接单失败')
+  }
+}
+
+async function doStart() {
+  try {
+    await repairApi.start(current.value.id)
+    ElMessage.success('已开始处理')
+    await refreshDetail()
+  } catch (e: any) {
+    ElMessage.error(e?.message || '操作失败')
+  }
+}
+
+const closeDialog = ref(false)
+const closing = ref(false)
+
+function doClose() {
+  closeDialog.value = true
+}
+
+async function submitClose(payload: { resolutionType: string; resolution: string }) {
+  if (!current.value) return
+  closing.value = true
+  try {
+    await repairApi.close(current.value.id, {
+      resolutionType: payload.resolutionType,
+      resolution: payload.resolution,
+      closePhotoUrls: [],
+    })
+    ElMessage.success(payload.resolutionType === 'TRANSFER_ENGINEERING' ? '已移交工程跟进' : '处置结果已提交')
+    closeDialog.value = false
+    await refreshDetail()
+  } catch (e: any) {
+    ElMessage.error(e?.message || '提交失败')
+  } finally {
+    closing.value = false
+  }
+}
+
+async function doReject() {
+  await reject(current.value)
+}
+
+onMounted(async () => {
+  await load()
+  const ticketId = Number(route.query.ticketId)
+  if (ticketId > 0) openById(ticketId)
+})
 </script>
 
 <style scoped>
 .header { display: flex; justify-content: space-between; align-items: center; }
 .filters { display: flex; gap: 8px; }
+.drawer-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+.drawer-actions .el-button { margin-left: 0; }
 </style>

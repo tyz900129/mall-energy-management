@@ -8,13 +8,18 @@ import lombok.RequiredArgsConstructor;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.DataFormatter;
+import org.apache.poi.ss.usermodel.DataValidation;
+import org.apache.poi.ss.usermodel.DataValidationConstraint;
+import org.apache.poi.ss.usermodel.DataValidationHelper;
 import org.apache.poi.ss.usermodel.FillPatternType;
 import org.apache.poi.ss.usermodel.Font;
 import org.apache.poi.ss.usermodel.IndexedColors;
+import org.apache.poi.ss.usermodel.Name;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
+import org.apache.poi.ss.util.CellRangeAddressList;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -30,6 +35,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -68,6 +74,11 @@ public class SysUserExcelService {
 
     public void template(HttpServletResponse response) throws IOException {
         String[] headers = {"用户名*", "姓名*", "初始密码", "手机号", "邮箱", "部门名称", "角色编码*", "状态", "是否更新已有用户"};
+        // 下拉枚举取系统现有数据：部门=未删除部门；角色=允许分配且非超管
+        List<String> departments = new ArrayList<>(new LinkedHashSet<>(jdbc.queryForList(
+                "SELECT name FROM sys_department WHERE deleted_at IS NULL ORDER BY sort_order, id", String.class)));
+        List<String> roleCodes = new ArrayList<>(new LinkedHashSet<>(jdbc.queryForList(
+                "SELECT code FROM sys_role WHERE is_assignable=1 AND code <> 'SUPER_ADMIN' ORDER BY code", String.class)));
         try (Workbook wb = new XSSFWorkbook()) {
             Sheet sheet = wb.createSheet("用户导入模板");
             CellStyle style = headerStyle(wb);
@@ -78,8 +89,15 @@ public class SysUserExcelService {
                 cell.setCellStyle(style);
                 sheet.setColumnWidth(i, 5200);
             }
-            writeRow(sheet, 1, "zhangsan", "张三", "", "13800001234", "zhangsan@example.com", "商管一处", "VIEWER", "启用", "否");
+            // 示例行取枚举首项，避免示例值与下拉不一致
+            writeRow(sheet, 1, "zhangsan", "张三", "", "13800001234", "zhangsan@example.com",
+                    departments.isEmpty() ? "" : departments.get(0),
+                    roleCodes.isEmpty() ? "" : roleCodes.get(0), "启用", "否");
             sheet.createFreezePane(0, 1);
+            addDropdown(wb, sheet, 5, "DEPT_LIST", departments,
+                    "部门名称无效", "请从下拉列表中选择系统已有的部门名称");
+            addDropdown(wb, sheet, 6, "ROLE_LIST", roleCodes,
+                    "角色编码无效", "请从下拉列表中选择可分配的角色编码（不含 SUPER_ADMIN）");
 
             Sheet note = wb.createSheet("填写说明");
             String[][] notes = {
@@ -89,8 +107,8 @@ public class SysUserExcelService {
                     {"初始密码", "选填，6-64 位；留空时优先使用手机号末 6 位数字，手机号不可用则使用统一默认密码"},
                     {"手机号", "选填；初始密码留空时取其末 6 位数字作为密码"},
                     {"邮箱", "选填，需符合邮箱格式"},
-                    {"部门名称", "选填，需与系统部门名称完全一致；未匹配时置空并提示，不中断导入"},
-                    {"角色编码", "必填，须为「允许分配」的角色编码；不支持 SUPER_ADMIN"},
+                    {"部门名称", "选填，从单元格下拉列表选择系统已有部门（也可手填，需与系统部门名称完全一致）；未匹配时置空并提示，不中断导入"},
+                    {"角色编码", "必填，从单元格下拉列表选择可分配角色编码；不支持 SUPER_ADMIN"},
                     {"状态", "选填，启用/禁用，留空默认启用"},
                     {"是否更新已有用户", "选填，是/否，默认否；为否时已存在的用户整行跳过（含角色）"},
                     {"限制", "单次最多 1000 行；同一文件内用户名不能重复；内置 admin 不允许通过导入修改"}
@@ -108,6 +126,40 @@ public class SysUserExcelService {
             note.setColumnWidth(1, 16000);
             download(wb, response, "用户导入模板.xlsx");
         }
+    }
+
+    /**
+     * 给指定列挂下拉枚举。枚举值写在隐藏工作表「选项」里，再用命名区域引用，
+     * 避免 Excel 列表公式 255 字符上限（部门/角色数量多时会超）。
+     */
+    private void addDropdown(Workbook wb, Sheet sheet, int column, String rangeName,
+                             List<String> values, String errorTitle, String errorMessage) {
+        if (values.isEmpty()) return;
+        Sheet options = wb.getSheet("选项");
+        if (options == null) options = wb.createSheet("选项");
+        // 每个枚举占一列：DEPT_LIST -> A，ROLE_LIST -> B
+        int optionColumn = "DEPT_LIST".equals(rangeName) ? 0 : 1;
+        for (int i = 0; i < values.size(); i++) {
+            Row row = options.getRow(i);
+            if (row == null) row = options.createRow(i);
+            row.createCell(optionColumn).setCellValue(values.get(i));
+        }
+        wb.setSheetHidden(wb.getSheetIndex(options), true);
+
+        Name name = wb.getName(rangeName);
+        if (name == null) name = wb.createName();
+        name.setNameName(rangeName);
+        char colLetter = (char) ('A' + optionColumn);
+        name.setRefersToFormula("'选项'!$" + colLetter + "$1:$" + colLetter + "$" + values.size());
+
+        DataValidationHelper helper = sheet.getDataValidationHelper();
+        CellRangeAddressList range = new CellRangeAddressList(1, MAX_ROWS, column, column);
+        DataValidationConstraint constraint = helper.createFormulaListConstraint(rangeName);
+        DataValidation validation = helper.createValidation(constraint, range);
+        validation.setShowErrorBox(true);
+        validation.setErrorStyle(DataValidation.ErrorStyle.STOP);
+        validation.createErrorBox(errorTitle, errorMessage);
+        sheet.addValidationData(validation);
     }
 
     // ================= 导入 =================

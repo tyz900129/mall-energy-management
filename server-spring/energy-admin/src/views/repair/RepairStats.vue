@@ -27,13 +27,19 @@
       <el-col :span="12">
         <el-card shadow="never">
           <template #header>📈 按部门统计</template>
-          <div v-for="d in byDept" :key="d.name" class="bar-row">
-            <span class="bar-label">{{ d.name }}</span>
-            <div class="bar-track">
-              <div class="bar-fill" :style="{ width: barWidth(d.count, byDept) }"></div>
+          <div v-for="d in byDept" :key="d.name" class="dept-item">
+            <div class="bar-row">
+              <span class="bar-label" :title="d.name">{{ d.name }}</span>
+              <div class="bar-track">
+                <div class="bar-fill" :style="{ width: barWidth(d.count, byDept) }"></div>
+              </div>
+              <span class="bar-value">{{ d.count }} 单</span>
             </div>
-            <span class="bar-value">{{ d.count }} 单</span>
+            <div v-if="d.sources && Object.keys(d.sources).length" class="source-line">
+              <span v-for="(cnt, src) in d.sources" :key="src" class="source-chip">{{ src }} {{ cnt }}</span>
+            </div>
           </div>
+          <el-empty v-if="!byDept.length" description="所选周期内暂无报修" :image-size="60" />
         </el-card>
       </el-col>
       <el-col :span="12">
@@ -61,6 +67,25 @@
         >{{ w.keyword }}</span>
       </div>
     </el-card>
+
+    <el-card shadow="never" style="margin-top: 16px">
+      <template #header>🎬 视频自助解决</template>
+      <el-row :gutter="16" style="margin-bottom: 8px">
+        <el-col :span="8"><el-statistic title="视频观看次数" :value="videoStats.watched || 0" /></el-col>
+        <el-col :span="8"><el-statistic title="视频解决次数" :value="videoStats.solved || 0" /></el-col>
+        <el-col :span="8"><el-statistic title="自助解决率" :value="videoStats.solvedRate || 0" suffix="%" /></el-col>
+      </el-row>
+      <el-table v-if="videoStats.rules?.length" :data="videoStats.rules" size="small" stripe>
+        <el-table-column prop="title" label="视频" show-overflow-tooltip />
+        <el-table-column prop="keyword" label="触发关键词" width="120" />
+        <el-table-column prop="watched" label="观看" width="80" />
+        <el-table-column prop="solved" label="已解决" width="90" />
+        <el-table-column label="解决率" width="90">
+          <template #default="{ row }">{{ row.solvedRate }}%</template>
+        </el-table-column>
+      </el-table>
+      <el-empty v-else description="所选周期内暂无视频观看记录" :image-size="60" />
+    </el-card>
   </div>
 </template>
 
@@ -75,6 +100,7 @@ const summary = reactive({ total: 0, closed: 0, active: 0, avgMin: 0 })
 const byDept = ref<any[]>([])
 const byFloor = ref<any[]>([])
 const keywordCloud = ref<any[]>([])
+const videoStats = reactive<any>({ watched: 0, solved: 0, solvedRate: 0, rules: [] })
 
 function barWidth(count: number, arr: any[]) {
   const max = Math.max(...arr.map(a => a.count), 1)
@@ -88,16 +114,18 @@ function wordSize(count: number) {
 async function load() {
   const params = { period: period.value, date: date.value }
   try {
-    const [s, d, f, k] = await Promise.all([
+    const [s, d, f, k, v] = await Promise.all([
       repairApi.statsSummary(params),
       repairApi.statsByDept(params),
       repairApi.statsByFloor(params),
       repairApi.statsKeywordCloud(params),
+      repairApi.statsVideoSelfHelp(params),
     ])
     Object.assign(summary, s)
     byDept.value = d || []
     byFloor.value = f || []
     keywordCloud.value = k || []
+    Object.assign(videoStats, v || { rules: [] })
   } catch { /* silent */ }
 }
 
@@ -108,11 +136,14 @@ onMounted(load)
 .header { display: flex; justify-content: space-between; align-items: center; }
 .filters { display: flex; gap: 8px; }
 .bar-row { display: flex; align-items: center; margin-bottom: 8px; gap: 8px; }
-.bar-label { width: 80px; font-size: 13px; }
+.bar-label { width: 100px; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bar-track { flex: 1; height: 16px; background: #f5f7fa; border-radius: 4px; overflow: hidden; }
 .bar-fill { height: 100%; background: #409eff; }
 .bar-fill.heat { background: #e6a23c; }
 .bar-value { width: 60px; font-size: 13px; }
+.dept-item { margin-bottom: 10px; }
+.source-line { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 0 108px; }
+.source-chip { font-size: 12px; color: #909399; background: #f5f7fa; border-radius: 10px; padding: 0 8px; }
 .word-cloud { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: center; padding: 20px; }
 .word { color: #409eff; font-weight: 600; }
 </style>

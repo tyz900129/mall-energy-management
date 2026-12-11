@@ -37,10 +37,10 @@ docs/ai/
 │   ├── merchant-power.md
 │   └── system-permission.md
 ├── generated/              # 脚本生成的事实快照，禁止手改
-│   ├── api-map.md          # 482 个接口：路径、HTTP、方法、代码内权限
-│   ├── tables.md           # 152 张表：建表迁移与版本
-│   ├── permission-codes.md # 167 个权限码及出现位置
-│   └── modules.md          # 24 个后端包的规模与接口数
+│   ├── api-map.md          # 接口清单：路径、HTTP、方法、代码内权限
+│   ├── tables.md           # 表清单：建表迁移与版本
+│   ├── permission-codes.md # 权限码清单及出现位置
+│   └── modules.md          # 后端包的规模与接口数
 └── decisions/              # 架构决策记录（P3，暂未提供）
 ```
 

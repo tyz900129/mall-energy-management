@@ -168,6 +168,111 @@ public class PatrolNotifyService {
         notificationService.sendToConfigs(configIds, "PATROL_ISSUE_OVERDUE", content);
     }
 
+    /**
+     * 每日整改完成汇总（21:00 推送干部群）。
+     * 数据范围：当日 00:00 ~ 21:00；未完成清单最多 5 条。
+     */
+    public void pushDailySummary(LocalDate date) {
+        List<Long> configIds = jdbc.queryForList(
+                "SELECT id FROM webhook_config WHERE enabled=1 AND event_types LIKE '%PATROL_DAILY_SUMMARY%' ORDER BY id",
+                Long.class);
+        if (configIds.isEmpty()) {
+            log.warn("patrol daily summary skipped: no PATROL_DAILY_SUMMARY webhook configured");
+            return;
+        }
+
+        LocalDateTime start = date.atStartOfDay();
+        LocalDateTime end = date.atTime(21, 0);
+
+        Long submissionCount = queryLong(
+                "SELECT COUNT(*) FROM patrol_submission WHERE submitted_at BETWEEN ? AND ?", start, end);
+        Long issueTotal = queryLong(
+                "SELECT COUNT(*) FROM patrol_issue WHERE submitted_at BETWEEN ? AND ?", start, end);
+        Long closedCount = queryLong(
+                "SELECT COUNT(*) FROM patrol_issue WHERE submitted_at BETWEEN ? AND ? AND status IN ('CLOSED','REVIEWED')",
+                start, end);
+        Long pendingCount = queryLong(
+                "SELECT COUNT(*) FROM patrol_issue WHERE submitted_at BETWEEN ? AND ? AND status IN ('ASSIGNED','RECTIFYING')",
+                start, end);
+        Long overdueCount = queryLong(
+                "SELECT COUNT(*) FROM patrol_issue WHERE status IN ('ASSIGNED','RECTIFYING') AND due_at < NOW()");
+
+        List<Map<String, Object>> byDept = jdbc.queryForList(
+                "SELECT d.name AS dept_name, " +
+                        "COUNT(i.id) AS total, " +
+                        "SUM(CASE WHEN i.status IN ('CLOSED','REVIEWED') THEN 1 ELSE 0 END) AS closed, " +
+                        "SUM(CASE WHEN i.status IN ('ASSIGNED','RECTIFYING') THEN 1 ELSE 0 END) AS pending " +
+                        "FROM patrol_department d " +
+                        "LEFT JOIN patrol_issue i ON i.department_id = d.id AND i.submitted_at BETWEEN ? AND ? " +
+                        "GROUP BY d.id, d.name ORDER BY d.sort_order",
+                start, end);
+
+        List<Map<String, Object>> pendingList = jdbc.queryForList(
+                "SELECT i.description, i.point_name, d.name AS dept_name, i.due_at " +
+                        "FROM patrol_issue i LEFT JOIN patrol_department d ON d.id = i.department_id " +
+                        "WHERE i.status IN ('ASSIGNED','RECTIFYING') " +
+                        "ORDER BY i.due_at ASC LIMIT 5");
+
+        StringBuilder content = new StringBuilder();
+        content.append("### 📊 物业巡场 · 每日整改汇总（").append(date.format(DAY)).append("）\n\n");
+        content.append("**当日概况**\n");
+        content.append("- 巡检提交：").append(submissionCount).append(" 次\n");
+        content.append("- 发现问题：").append(issueTotal).append(" 条\n");
+        content.append("- 已整改：").append(closedCount).append(" 条 ✅\n");
+        content.append("- 待整改：").append(pendingCount).append(" 条\n");
+        content.append("- 逾期未整改：").append(overdueCount).append(" 条")
+                .append(overdueCount > 0 ? " ⚠️" : "").append("\n\n");
+
+        content.append("**按部门统计**\n");
+        content.append("| 部门 | 新报 | 已整改 | 待整改 | 完成率 |\n");
+        content.append("|---|---|---|---|---|\n");
+        for (Map<String, Object> dept : byDept) {
+            long total = longOf(dept.get("total"));
+            long closed = longOf(dept.get("closed"));
+            long pending = longOf(dept.get("pending"));
+            String rate = total == 0 ? "-" : (closed * 100 / total) + "%";
+            content.append("| ").append(text(dept.get("dept_name")))
+                    .append(" | ").append(total)
+                    .append(" | ").append(closed)
+                    .append(" | ").append(pending)
+                    .append(" | ").append(rate).append(" |\n");
+        }
+
+        if (!pendingList.isEmpty()) {
+            content.append("\n**未完成清单（干部重点关注）**\n");
+            LocalDateTime now = LocalDateTime.now();
+            for (int i = 0; i < pendingList.size(); i++) {
+                Map<String, Object> item = pendingList.get(i);
+                LocalDateTime due = toLocal(item.get("due_at"));
+                boolean overdue = due != null && due.isBefore(now);
+                content.append(i + 1).append(". ")
+                        .append(overdue ? "🔴" : "🟡")
+                        .append(" [").append(text(item.get("dept_name"))).append("] ")
+                        .append(text(item.get("point_name"))).append(" ")
+                        .append(shortText(text(item.get("description")), 40));
+                if (overdue) content.append(" · 已逾期");
+                content.append("\n");
+            }
+        }
+
+        content.append("\n[👉 打开巡场问题台账](").append(baseUrl()).append("/patrol/issues)");
+
+        notificationService.sendToConfigs(configIds, "PATROL_DAILY_SUMMARY", content.toString());
+    }
+
+    private Long queryLong(String sql, Object... args) {
+        try {
+            Long v = jdbc.queryForObject(sql, Long.class, args);
+            return v == null ? 0L : v;
+        } catch (Exception e) {
+            return 0L;
+        }
+    }
+
+    private long longOf(Object value) {
+        return value instanceof Number n ? n.longValue() : 0L;
+    }
+
     private List<Long> patrolGroupConfigIds() {
         List<Long> ids = jdbc.queryForList("SELECT id FROM webhook_config WHERE enabled=1 AND event_types LIKE '%PATROL_DAILY_ENTRY%' ORDER BY id", Long.class);
         if (!ids.isEmpty()) return ids;

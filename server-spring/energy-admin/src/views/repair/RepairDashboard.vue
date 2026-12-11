@@ -4,7 +4,7 @@
       <el-col :span="6">
         <el-card shadow="never" class="stat-card">
           <div class="stat-value" style="color: #e6a23c">{{ stats.pendingCount || 0 }}</div>
-          <div class="stat-label">待抢单</div>
+          <div class="stat-label">待接单</div>
         </el-card>
       </el-col>
       <el-col :span="6">
@@ -27,12 +27,36 @@
       </el-col>
     </el-row>
 
-    <!-- 待抢单池 -->
+    <!-- 我的任务 -->
     <el-card shadow="never" class="section">
       <template #header>
-        <span>🟢 待抢单池（谁有空谁接）</span>
+        <span>🧰 我的任务（进行中 {{ myTasks.active?.length || 0 }} 单，今日完成 {{ myTasks.closedToday?.length || 0 }} 单）</span>
       </template>
-      <el-empty v-if="!pendingTickets.length" description="暂无待抢单" />
+      <el-empty v-if="!myTasks.active?.length" description="暂无进行中的任务，去待接单池接一单吧" />
+      <div v-else class="ticket-grid">
+        <div v-for="t in myTasks.active" :key="t.id" class="ticket-card" :class="{ danger: t.dangerFlag }">
+          <div class="ticket-no">#{{ t.ticketNo }}</div>
+          <div class="ticket-loc">{{ t.floorName || '' }} {{ t.locationText || '' }}</div>
+          <div class="ticket-desc">{{ t.title }}</div>
+          <div class="ticket-meta">
+            <el-tag size="small" :type="t.status === 'processing' ? 'warning' : 'success'">{{ statusText(t.status) }}</el-tag>
+            <span>{{ t.acceptedAt }}</span>
+          </div>
+          <div class="ticket-actions">
+            <el-button v-if="t.status === 'accepted'" size="small" type="primary" @click="startTask(t)">开始处理</el-button>
+            <el-button v-if="t.status === 'accepted' || t.status === 'processing'" size="small" type="success" @click="closeTask(t)">完成</el-button>
+            <el-button size="small" type="danger" plain @click="rejectTask(t)">驳回</el-button>
+          </div>
+        </div>
+      </div>
+    </el-card>
+
+    <!-- 待接单池 -->
+    <el-card shadow="never" class="section">
+      <template #header>
+        <span>🟢 待接单池（谁有空谁接）</span>
+      </template>
+      <el-empty v-if="!pendingTickets.length" description="暂无待接单" />
       <div v-else class="ticket-grid">
         <div v-for="t in pendingTickets" :key="t.id" class="ticket-card" :class="{ danger: t.dangerFlag }">
           <div class="ticket-no">#{{ t.ticketNo }}</div>
@@ -75,17 +99,26 @@
         </div>
       </div>
     </el-card>
+
+    <RepairCloseDialog
+      v-model="closeDialog"
+      title="完成工单"
+      :loading="closing"
+      @submit="submitClose"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { repairApi } from '@/api/repair'
+import RepairCloseDialog from './RepairCloseDialog.vue'
 
 const stats = reactive<any>({})
 const pendingTickets = ref<any[]>([])
 const byAssignee = ref<any[]>([])
+const myTasks = reactive<any>({ active: [], closedToday: [] })
 
 function statusText(s: string) {
   return { accepted: '已接单', processing: '处理中' }[s] || s
@@ -98,6 +131,65 @@ async function load() {
     pendingTickets.value = data.pendingTickets || []
     byAssignee.value = data.byAssignee || []
   } catch { /* silent */ }
+  try {
+    const mine = await repairApi.myTasks()
+    myTasks.active = mine.active || []
+    myTasks.closedToday = mine.closedToday || []
+  } catch { /* silent */ }
+}
+
+async function startTask(t: any) {
+  try {
+    await repairApi.start(t.id)
+    ElMessage.success('已开始处理（视为到场）')
+    load()
+  } catch (e: any) {
+    ElMessage.error(e?.message || '操作失败')
+  }
+}
+
+const closeDialog = ref(false)
+const closing = ref(false)
+const closeTarget = ref<any>(null)
+
+function closeTask(t: any) {
+  closeTarget.value = t
+  closeDialog.value = true
+}
+
+async function submitClose(payload: { resolutionType: string; resolution: string }) {
+  if (!closeTarget.value) return
+  closing.value = true
+  try {
+    await repairApi.close(closeTarget.value.id, {
+      resolutionType: payload.resolutionType,
+      resolution: payload.resolution,
+      closePhotoUrls: [],
+    })
+    ElMessage.success(payload.resolutionType === 'TRANSFER_ENGINEERING' ? '已移交工程跟进' : '处置结果已提交')
+    closeDialog.value = false
+    load()
+  } catch (e: any) {
+    ElMessage.error(e?.message || '提交失败')
+  } finally {
+    closing.value = false
+  }
+}
+
+async function rejectTask(t: any) {
+  try {
+    const { value } = await ElMessageBox.prompt('请输入驳回原因（可留空）', '驳回工单', {
+      inputPlaceholder: '如：位置描述不清、重复报修',
+      confirmButtonText: '确定驳回',
+      cancelButtonText: '取消',
+    })
+    await repairApi.reject(t.id, { reason: value || '' })
+    ElMessage.success('已驳回，工单回到待接单')
+    load()
+  } catch (e: any) {
+    if (e === 'cancel' || e === 'close') return
+    ElMessage.error(e?.message || '驳回失败')
+  }
 }
 
 async function claim(t: any) {
@@ -129,6 +221,8 @@ setInterval(load, 30000)
 .ticket-desc { font-size: 13px; margin-top: 4px; }
 .ticket-meta { display: flex; justify-content: space-between; margin-top: 8px; font-size: 12px; color: #909399; }
 .overdue { color: #f56c6c; font-weight: 600; }
+.ticket-actions { display: flex; gap: 8px; margin-top: 8px; }
+.ticket-actions .el-button { margin-left: 0; flex: 1; }
 .assignee-group { margin-bottom: 16px; }
 .assignee-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-weight: 600; }
 </style>
